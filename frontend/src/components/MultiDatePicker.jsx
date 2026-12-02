@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { Calendar } from './ui/calendar';
 import { holidayLabel } from '../utils/holidays';
+import { fromISO, toISO, todayISO } from '../utils/dateIso';
 
 const MONTHS = [
   'Januari',
@@ -16,98 +18,58 @@ const MONTHS = [
   'Desember',
 ];
 const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-const iso = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-const todayISO = () => {
-  const t = new Date();
-  return iso(t.getFullYear(), t.getMonth(), t.getDate());
-};
 const shortLabel = (s) => {
   const d = new Date(`${s}T00:00:00`);
   return `${DAYS[(d.getDay() + 6) % 7]}, ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
 };
 
 // Kalender pilih banyak tanggal (boleh loncat-loncat): klik tanggal untuk memilih / membatalkan pilihan.
+// Tampilan memakai Calendar shadcn (mode="multiple"); antarmuka komponen TIDAK berubah.
 // value = array 'YYYY-MM-DD' terurut. Tanggal yang berurutan nanti digabung backend jadi satu booking multi-hari.
 // minDate/maxDate (opsional, 'YYYY-MM-DD'): tanggal di luar batas tampil redup & tidak bisa dipilih (dipakai form tamu kiosk).
 export default function MultiDatePicker({ value, onChange, max = 60, minDate, maxDate }) {
-  const [view, setView] = useState(() => {
-    const d = new Date(`${value[0] || todayISO()}T00:00:00`);
-    return { y: d.getFullYear(), m: d.getMonth() };
-  });
-  const selected = new Set(value);
-  const today = todayISO();
-  const first = new Date(view.y, view.m, 1);
-  const lead = (first.getDay() + 6) % 7; // kolom pertama = Senin
-  const total = new Date(view.y, view.m + 1, 0).getDate();
-  const cells = [...Array(lead).fill(null), ...Array.from({ length: total }, (_, i) => i + 1)];
-  const shift = (n) =>
-    setView(({ y, m }) => {
-      const d = new Date(y, m + n, 1);
-      return { y: d.getFullYear(), m: d.getMonth() };
-    });
+  const [month, setMonth] = useState(() => fromISO(value[0] || todayISO()));
+  const selectedSet = new Set(value);
 
-  const outOfRange = (key) => (minDate && key < minDate) || (maxDate && key > maxDate);
-  function toggle(day) {
-    const key = iso(view.y, view.m, day);
-    if (outOfRange(key) && !selected.has(key)) return;
-    if (selected.has(key)) onChange(value.filter((x) => x !== key));
-    else if (value.length < max) onChange([...value, key].sort());
+  const disabled = [
+    minDate && { before: fromISO(minDate) },
+    maxDate && { after: fromISO(maxDate) },
+  ].filter(Boolean);
+
+  function handleSelect(dates) {
+    const next = (dates || []).map(toISO).sort();
+    // Batas jumlah tanggal: menambah di atas `max` ditolak, membatalkan pilihan selalu boleh.
+    if (next.length > value.length && value.length >= max) return;
+    onChange(next);
+  }
+
+  // Hari libur pada bulan yang sedang tampil (tooltip per hari tidak tersedia di Calendar).
+  const libur = [];
+  const jumlahHari = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  for (let d = 1; d <= jumlahHari; d += 1) {
+    const label = holidayLabel(toISO(new Date(month.getFullYear(), month.getMonth(), d)));
+    if (label) libur.push(`${d} ${MONTHS[month.getMonth()].slice(0, 3)} – ${label}`);
   }
 
   return (
     <div className="rounded-xl border border-slate-300 bg-white p-3">
-      <div className="flex items-center justify-between mb-2">
-        <button
-          type="button"
-          onClick={() => shift(-1)}
-          aria-label="Bulan sebelumnya"
-          className="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
-        >
-          ‹
-        </button>
-        <div className="text-sm font-bold text-slate-800">
-          {MONTHS[view.m]} {view.y}
-        </div>
-        <button
-          type="button"
-          onClick={() => shift(1)}
-          aria-label="Bulan berikutnya"
-          className="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
-        >
-          ›
-        </button>
-      </div>
-      <div className="grid grid-cols-7 gap-1 text-center">
-        {DAYS.map((d, i) => (
-          <div
-            key={d}
-            className={`text-[11px] font-bold py-1 ${i > 4 ? 'text-red-500' : 'text-slate-500'}`}
-          >
-            {d}
-          </div>
-        ))}
-        {cells.map((day, i) => {
-          if (!day) return <div key={`x${i}`} />;
-          const key = iso(view.y, view.m, day);
-          const on = selected.has(key);
-          const holiday = holidayLabel(key);
-          const red = i % 7 > 4 || holiday;
-          const off = outOfRange(key) && !on;
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => toggle(day)}
-              disabled={off}
-              aria-pressed={on}
-              title={off ? 'Di luar rentang yang bisa dibooking' : holiday || undefined}
-              className={`h-9 rounded-lg text-sm font-semibold transition ${on ? 'bg-slate-900 text-white' : off ? 'text-slate-300 cursor-not-allowed' : red ? 'text-red-600 hover:bg-red-50' : 'text-slate-700 hover:bg-slate-100'} ${key === today && !on ? 'ring-1 ring-violet-400' : ''}`}
-            >
-              {day}
-            </button>
-          );
-        })}
-      </div>
+      <Calendar
+        mode="multiple"
+        month={month}
+        onMonthChange={setMonth}
+        selected={value.map(fromISO)}
+        onSelect={handleSelect}
+        disabled={disabled}
+        modifiers={{
+          merah: (d) =>
+            (d.getDay() === 0 || d.getDay() === 6 || !!holidayLabel(toISO(d))) &&
+            !selectedSet.has(toISO(d)),
+        }}
+        modifiersClassNames={{ merah: 'text-red-600' }}
+      />
+      {libur.length > 0 && (
+        <p className="mt-2 text-[11px] font-semibold text-red-600">Libur: {libur.join(' · ')}</p>
+      )}
       <div className="mt-3 pt-3 border-t border-slate-200">
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="font-semibold text-slate-700">

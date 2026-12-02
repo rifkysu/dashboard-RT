@@ -14,6 +14,7 @@ import { RuangFotoButton, RuangPilihanInfo } from '../components/RuangFoto';
 import BagianTabs, { useBagian, RuangOptions } from '../components/BagianTabs';
 import { useDaftarRuang } from '../hooks/useRuangInfo';
 import { excelCell } from '../utils/excelCell';
+import DateInput from '../components/ui/date-input';
 
 const STATUS_META = {
   belum: {
@@ -595,8 +596,7 @@ export default function RuangRapat() {
           <label className="block text-xs font-semibold text-slate-600 mb-1">
             Tanggal mulai export
           </label>
-          <input
-            type="date"
+          <DateInput
             aria-label="Tanggal mulai export"
             value={range.mulai}
             onChange={(e) => setExportRange({ ...range, mulai: e.target.value })}
@@ -607,8 +607,7 @@ export default function RuangRapat() {
           <label className="block text-xs font-semibold text-slate-600 mb-1">
             Tanggal sampai export
           </label>
-          <input
-            type="date"
+          <DateInput
             aria-label="Tanggal sampai export"
             value={range.sampai}
             onChange={(e) => setExportRange({ ...range, sampai: e.target.value })}
@@ -1011,9 +1010,8 @@ function BookModal({ form, setForm, saving, onClose, onSubmit, aturan = {} }) {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Field label="Hari / Tanggal Mulai">
-                  <input
+                  <DateInput
                     required
-                    type="date"
                     value={form.date}
                     onChange={(e) => setForm(withStartDate(form, e.target.value))}
                     className="w-full h-11 px-3 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:border-slate-900"
@@ -1028,8 +1026,7 @@ function BookModal({ form, setForm, saving, onClose, onSubmit, aturan = {} }) {
                   )}
                 </Field>
                 <Field label="Sampai Tanggal">
-                  <input
-                    type="date"
+                  <DateInput
                     value={form.end_date}
                     min={form.date || undefined}
                     onChange={(e) => setForm({ ...form, end_date: e.target.value })}
@@ -1293,16 +1290,14 @@ function BookingModal({
             </Field>
             <RuangPilihanInfo room={form.room} />
             <Field label="Tanggal Mulai">
-              <input
-                type="date"
+              <DateInput
                 value={form.date}
                 onChange={(e) => setForm(withStartDate(form, e.target.value))}
                 className="w-full h-11 px-3 rounded-lg border bg-white text-sm"
               />
             </Field>
             <Field label="Sampai Tanggal">
-              <input
-                type="date"
+              <DateInput
                 value={form.end_date}
                 min={form.date || undefined}
                 onChange={(e) => setForm({ ...form, end_date: e.target.value })}

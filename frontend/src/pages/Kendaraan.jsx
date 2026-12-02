@@ -9,6 +9,7 @@ import { compressImage } from '../utils/imageCompress';
 import SlideTransition from '../components/SlideTransition';
 import useLive from '../hooks/useLive';
 import MenuStats from '../components/MenuStats';
+import DateInput from '../components/ui/date-input';
 
 const JENIS_OPTIONS = ['Roda 2', 'Roda 4', 'Roda 6'];
 const NAMA_BARANG_OPTIONS = [
@@ -1029,24 +1030,21 @@ function VehicleModal({
               />
             </Field>
             <Field label="Tanggal Perolehan">
-              <input
-                type="date"
+              <DateInput
                 value={form.tanggal_perolehan}
                 onChange={(e) => setForm({ ...form, tanggal_perolehan: e.target.value })}
                 className="w-full h-11 px-3 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:border-slate-900"
               />
             </Field>
             <Field label="Masa Berlaku STNK">
-              <input
-                type="date"
+              <DateInput
                 value={form.masa_berlaku_stnk}
                 onChange={(e) => setForm({ ...form, masa_berlaku_stnk: e.target.value })}
                 className="w-full h-11 px-3 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:border-slate-900"
               />
             </Field>
             <Field label="Waktu Pajak">
-              <input
-                type="date"
+              <DateInput
                 value={form.waktu_pajak}
                 onChange={(e) => setForm({ ...form, waktu_pajak: e.target.value })}
                 className="w-full h-11 px-3 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:border-slate-900"
@@ -1675,8 +1673,7 @@ function VehicleDetail({
                   <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                     Masa Berlaku STNK
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     disabled={!canManage}
                     min={vehicle.tanggal_perolehan || '1950-01-01'}
                     max="2100-12-31"
@@ -1689,8 +1686,7 @@ function VehicleDetail({
                   <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                     Waktu Pajak
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     disabled={!canManage}
                     min={vehicle.tanggal_perolehan || '1950-01-01'}
                     max="2100-12-31"
@@ -1810,8 +1806,7 @@ function VehicleDetail({
                     />
                   </Field>
                   <Field label="Tanggal Perolehan">
-                    <input
-                      type="date"
+                    <DateInput
                       min="1950-01-01"
                       max="2100-12-31"
                       value={draft.tanggal_perolehan}
@@ -2053,8 +2048,7 @@ function ServiceHistory({ vehicleId, refreshKey, canManage, onView, onChanged })
                 <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                   Tanggal Service
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   max={todayLocal()}
                   value={tanggal}
                   onChange={(e) => setTanggal(e.target.value)}

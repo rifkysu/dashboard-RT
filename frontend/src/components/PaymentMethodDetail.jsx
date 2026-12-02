@@ -1,4 +1,5 @@
 import React from 'react';
+import DateInput from './ui/date-input';
 
 const GUP_OPTIONS = Array.from({ length: 20 }, (_, i) => i + 1);
 const TUP_OPTIONS = Array.from({ length: 10 }, (_, i) => i + 1);
@@ -68,9 +69,8 @@ export default function PaymentMethodDetail({
           <label className={labelClass}>
             Tanggal LS <span className="text-red-600">*</span>
           </label>
-          <input
+          <DateInput
             disabled={readOnly}
-            type="date"
             value={dateValue || ''}
             onChange={(e) => onDateChange(e.target.value)}
             className={inputClass}

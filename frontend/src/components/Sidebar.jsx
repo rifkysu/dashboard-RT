@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth, labelRole } from '../context/AuthContext';
 import BrandMark from './BrandMark';
 import LoginSplash from './LoginSplash';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 const menu = [
   { to: '/dashboard', icon: 'dashboard', label: 'Dashboard', menuKey: 'dashboard' },
@@ -206,9 +207,11 @@ export default function Sidebar({
                 `flex items-center gap-3 px-3 py-2 mb-1 rounded-lg text-sm transition ${collapsed ? 'md:justify-center' : ''} ${isActive ? 'bg-white/[0.12]' : 'hover:bg-white/[0.06]'}`
               }
             >
-              <span className="sidebar-avatar w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-white text-sm font-bold">
-                {(user?.nama_lengkap || 'U').trim().charAt(0).toUpperCase()}
-              </span>
+              <Avatar className="sidebar-avatar h-8 w-8 text-white text-sm font-bold">
+                <AvatarFallback>
+                  {(user?.nama_lengkap || 'U').trim().charAt(0).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
               <span className={`min-w-0 text-left ${hideWhenCollapsed}`}>
                 <span className="block font-semibold text-white truncate text-sm">
                   {user?.nama_lengkap || '-'}

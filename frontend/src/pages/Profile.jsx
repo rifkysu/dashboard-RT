@@ -3,6 +3,7 @@ import api from '../api';
 import { useAuth, labelRole } from '../context/AuthContext';
 import { useFeedback } from '../components/Feedback';
 import { NAME_RE, HP_RE, normalizePhone } from '../utils/validation';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 const roleDesc = {
   karyawan: 'Dapat mengajukan permintaan dan memakai menu umum.',
@@ -129,7 +130,9 @@ export default function Profile() {
         <section className="profile-card bg-white border border-slate-200 rounded-2xl overflow-hidden">
           <div className="profile-cover"></div>
           <div className="px-5 sm:px-6 pb-5 -mt-10 flex flex-col sm:flex-row sm:items-end gap-4">
-            <span className="profile-avatar">{initials(user?.nama_lengkap)}</span>
+            <Avatar className="profile-avatar h-[84px] w-[84px] rounded-[24px]">
+              <AvatarFallback>{initials(user?.nama_lengkap)}</AvatarFallback>
+            </Avatar>
             <div className="min-w-0 flex-1 sm:pb-1">
               <h2 className="text-xl font-extrabold text-slate-900 truncate">
                 {user?.nama_lengkap || '-'}

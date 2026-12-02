@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useFeedback } from '../components/Feedback';
 import useLive from '../hooks/useLive';
 import MenuStats from '../components/MenuStats';
+import DateInput from '../components/ui/date-input';
 
 // Menu "Riwayat Aktivitas" (Admin/Kabag): siapa melakukan apa, kapan, di data mana, dan apa yang berubah
 // di Pemeliharaan, Pengadaan, Kendaraan, Ruang Rapat, dan Akun. Baca-saja -- riwayat tidak bisa diubah/dihapus
@@ -459,8 +460,7 @@ export default function Riwayat() {
           <div className="flex items-end gap-2">
             <label className="block">
               <span className="block text-[11px] font-semibold text-slate-500 mb-1">Dari</span>
-              <input
-                type="date"
+              <DateInput
                 value={filter.dari}
                 max={filter.sampai || undefined}
                 onChange={(e) => setFilter({ dari: e.target.value })}
@@ -469,8 +469,7 @@ export default function Riwayat() {
             </label>
             <label className="block">
               <span className="block text-[11px] font-semibold text-slate-500 mb-1">Sampai</span>
-              <input
-                type="date"
+              <DateInput
                 value={filter.sampai}
                 min={filter.dari || undefined}
                 onChange={(e) => setFilter({ sampai: e.target.value })}

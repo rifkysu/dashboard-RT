@@ -12,6 +12,7 @@ import { requireFields, positiveAmount, validatePayment } from '../utils/validat
 import useLive from '../hooks/useLive';
 import MenuStats from '../components/MenuStats';
 import useIncrementalRows from '../hooks/useIncrementalRows';
+import DateInput from '../components/ui/date-input';
 
 // Batas per berkas: sama dengan label "Maks. 8MB" dan masih di bawah batas backend.
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -620,8 +621,7 @@ export default function Pemeliharaan() {
           <label className="block text-xs font-semibold text-slate-600 mb-1">
             Tanggal mulai export
           </label>
-          <input
-            type="date"
+          <DateInput
             aria-label="Tanggal mulai export"
             value={exportDateRange.mulai}
             onChange={(e) => setExportDateRange((r) => ({ ...r, mulai: e.target.value }))}
@@ -632,8 +632,7 @@ export default function Pemeliharaan() {
           <label className="block text-xs font-semibold text-slate-600 mb-1">
             Tanggal sampai export
           </label>
-          <input
-            type="date"
+          <DateInput
             aria-label="Tanggal sampai export"
             value={exportDateRange.sampai}
             onChange={(e) => setExportDateRange((r) => ({ ...r, sampai: e.target.value }))}
@@ -770,8 +769,7 @@ export default function Pemeliharaan() {
                   />
                 </th>
                 <th className="p-2">
-                  <input
-                    type="date"
+                  <DateInput
                     title="Filter tanggal input"
                     aria-label="Filter tanggal input"
                     value={filters.tanggal_input}
@@ -793,8 +791,7 @@ export default function Pemeliharaan() {
                   </select>
                 </th>
                 <th className="p-2">
-                  <input
-                    type="date"
+                  <DateInput
                     title="Filter tanggal selesai"
                     aria-label="Filter tanggal selesai"
                     value={filters.tanggal_selesai}
@@ -1533,9 +1530,8 @@ function StageTwo({ draft, update, readOnly, fileName, onView }) {
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                 Tanggal Faktur *
               </label>
-              <input
+              <DateInput
                 disabled={readOnly}
-                type="date"
                 value={draft.stage2_invoice_date || ''}
                 onChange={(e) => update('stage2_invoice_date', e.target.value)}
                 className={inputClass}
@@ -1873,9 +1869,8 @@ function AddModal({ form, setForm, error, saving, onClose, onSubmit }) {
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Tanggal Input *
               </label>
-              <input
+              <DateInput
                 required
-                type="date"
                 value={form.tanggal}
                 onChange={(e) => setForm({ ...form, tanggal: e.target.value })}
                 className={inputClass}

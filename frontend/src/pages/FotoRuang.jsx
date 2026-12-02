@@ -11,6 +11,7 @@ import PilihSatker from '../components/PilihSatker';
 import { prosesFoto } from '../utils/prosesFoto';
 import { judulRuang, slugRuang } from '../utils/ruang';
 import { PALET, MOTIF, temaRuang } from '../utils/temaRuang';
+import DateInput from '../components/ui/date-input';
 
 // Menu Admin/Kabag: kelola daftar ruang rapat per bagian (satuan kerja) -- tambah, ubah detail, hapus --
 // serta foto (slideshow) & fasilitas tiap ruangan. Ruangan baru langsung bisa dibooking dan tampil di
@@ -584,8 +585,7 @@ function MaintenancePanel({ room, data, memuat, reload }) {
               <span className="block text-[11px] font-semibold text-slate-600 mb-1">
                 Dari tanggal
               </span>
-              <input
-                type="date"
+              <DateInput
                 value={form.mulai}
                 min={today}
                 disabled={saving || memuat}
@@ -605,8 +605,7 @@ function MaintenancePanel({ room, data, memuat, reload }) {
                 Sampai tanggal{' '}
                 <span className="font-normal text-slate-400">(kosongkan bila hanya 1 hari)</span>
               </span>
-              <input
-                type="date"
+              <DateInput
                 value={form.sampai}
                 min={form.mulai || today}
                 onChange={set('sampai')}

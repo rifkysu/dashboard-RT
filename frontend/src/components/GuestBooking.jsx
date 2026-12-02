@@ -11,6 +11,8 @@ import { useDaftarRuang } from '../hooks/useRuangInfo';
 import { RuangOptions } from './BagianTabs';
 import { RuangPilihanInfo, periodeMaintenance } from './RuangFoto';
 import MultiDatePicker from './MultiDatePicker';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import DateInput from './ui/date-input';
 
 // Booking ruang rapat dari halaman kiosk /jadwal-rapat untuk TAMU (tanpa akun pegawai) lewat login Google.
 // Aturan yang sama dicek ulang di backend (backend/src/routes/guest.js).
@@ -789,8 +791,7 @@ function BookingForm({ guest, editing, preset, onClose, onBooked, onSessionEnd }
               {form.dateMode === 'range' && (
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Field label="Tanggal Mulai" hint={form.date ? fmtTanggal(form.date) : null}>
-                    <input
-                      type="date"
+                    <DateInput
                       value={form.date}
                       min={today}
                       max={maxDate}
@@ -818,8 +819,7 @@ function BookingForm({ guest, editing, preset, onClose, onBooked, onSessionEnd }
                         : `Isi sama dengan tanggal mulai untuk booking 1 hari (maks. ${MAX_SPAN_DAYS} hari)`
                     }
                   >
-                    <input
-                      type="date"
+                    <DateInput
                       value={form.end_date}
                       min={form.date || today}
                       max={
@@ -1269,18 +1269,12 @@ export default function GuestBooking() {
           </p>
           {guest && (
             <div className="mt-3 flex items-center gap-3">
-              {guest.foto ? (
-                <img
-                  src={guest.foto}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  className="w-9 h-9 rounded-full border border-slate-200"
-                />
-              ) : (
-                <span className="w-9 h-9 rounded-full bg-dinas text-white flex items-center justify-center font-bold">
+              <Avatar className="h-9 w-9 border border-slate-200">
+                {guest.foto && <AvatarImage src={guest.foto} alt="" referrerPolicy="no-referrer" />}
+                <AvatarFallback className="bg-dinas text-white font-bold">
                   {(guest.nama || '?')[0].toUpperCase()}
-                </span>
-              )}
+                </AvatarFallback>
+              </Avatar>
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-dinas-ink truncate">{guest.nama}</div>
                 <div className="text-[11px] text-slate-500 truncate">

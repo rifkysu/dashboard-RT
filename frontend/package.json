@@ -12,10 +12,15 @@
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/plus-jakarta-sans": "^5.3.0",
+    "@radix-ui/react-avatar": "^1.3.1",
+    "@radix-ui/react-popover": "^1.3.1",
     "axios": "^1.7.2",
+    "clsx": "^2.1.1",
     "react": "^18.3.1",
+    "react-day-picker": "^10.0.2",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.4",
+    "tailwind-merge": "^3.7.3",
     "webix": "^11.4.0"
   },
   "devDependencies": {

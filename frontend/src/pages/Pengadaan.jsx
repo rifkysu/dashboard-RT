@@ -12,6 +12,7 @@ import { requireFields, positiveAmount, validatePayment } from '../utils/validat
 import useLive from '../hooks/useLive';
 import MenuStats from '../components/MenuStats';
 import useIncrementalRows from '../hooks/useIncrementalRows';
+import DateInput from '../components/ui/date-input';
 
 const FILE_SIGNATURE_REJECT_MESSAGE =
   'File yang diupload tidak terdeteksi sebagai dokumen/gambar asli (kemungkinan file diubah namanya atau berupa script). Harap upload dokumen PDF/JPG/PNG asli.';
@@ -585,8 +586,7 @@ export default function Pengadaan() {
           <label className="block text-xs font-semibold text-slate-600 mb-1">
             Tanggal mulai export
           </label>
-          <input
-            type="date"
+          <DateInput
             aria-label="Tanggal mulai export"
             value={exportDateRange.mulai}
             onChange={(e) => setExportDateRange((r) => ({ ...r, mulai: e.target.value }))}
@@ -597,8 +597,7 @@ export default function Pengadaan() {
           <label className="block text-xs font-semibold text-slate-600 mb-1">
             Tanggal sampai export
           </label>
-          <input
-            type="date"
+          <DateInput
             aria-label="Tanggal sampai export"
             value={exportDateRange.sampai}
             onChange={(e) => setExportDateRange((r) => ({ ...r, sampai: e.target.value }))}
@@ -734,8 +733,7 @@ export default function Pengadaan() {
                   />
                 </th>
                 <th className="p-2">
-                  <input
-                    type="date"
+                  <DateInput
                     title="Filter tanggal input"
                     aria-label="Filter tanggal input"
                     value={filters.tanggal_input}
@@ -757,8 +755,7 @@ export default function Pengadaan() {
                   </select>
                 </th>
                 <th className="p-2">
-                  <input
-                    type="date"
+                  <DateInput
                     title="Filter tanggal selesai"
                     aria-label="Filter tanggal selesai"
                     value={filters.tanggal_selesai}
@@ -1490,9 +1487,8 @@ function PengadaanStageTwo({ draft, update, readOnly, onView }) {
         </div>
         <div>
           <label className={labelClass}>5. TANGGAL INVOICE</label>
-          <input
+          <DateInput
             disabled={readOnly}
-            type="date"
             value={draft.stage2_invoice_date || ''}
             onChange={(e) => update('stage2_invoice_date', e.target.value)}
             className={inputClass}
@@ -1759,8 +1755,7 @@ function AddModal({ form, setForm, error, saving, onClose, onSubmit }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal</label>
-                <input
-                  type="date"
+                <DateInput
                   value={form.tanggal}
                   onChange={(e) => setForm({ ...form, tanggal: e.target.value })}
                   className={inputClass}

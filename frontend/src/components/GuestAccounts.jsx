@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import api from '../api';
 import { useFeedback } from './Feedback';
 import useLive from '../hooks/useLive';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 // Khusus admin/kabag: semua akun Google (tamu) yang login di landing page untuk booking ruang rapat
 // (tabel guest_accounts). Dipakai di Dashboard dan menu Akun & Akses.
@@ -158,18 +159,12 @@ export default function GuestAccounts({ className = 'mt-7', limit = null }) {
                 <tr key={g.id} className="hover:bg-slate-50">
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-3 min-w-[200px]">
-                      {g.foto ? (
-                        <img
-                          src={g.foto}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          className="w-8 h-8 rounded-full border border-slate-200"
-                        />
-                      ) : (
-                        <span className="w-8 h-8 rounded-full bg-dinas-soft text-dinas flex items-center justify-center text-xs font-bold">
+                      <Avatar className="h-8 w-8 border border-slate-200">
+                        {g.foto && <AvatarImage src={g.foto} alt="" referrerPolicy="no-referrer" />}
+                        <AvatarFallback className="bg-dinas-soft text-dinas text-xs font-bold">
                           {(g.nama || '?')[0].toUpperCase()}
-                        </span>
-                      )}
+                        </AvatarFallback>
+                      </Avatar>
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-800 truncate">{g.nama}</div>
                         <div className="text-[11px] text-slate-500 truncate">{g.email}</div>
