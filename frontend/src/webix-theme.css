@@ -1,0 +1,55 @@
+/* Penyesuaian Webix DataTable agar senada dengan tampilan Tailwind aplikasi (terang & gelap).
+   Hanya memengaruhi grid ber-class .bu-grid. */
+.bu-grid.webix_dtable {
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: #334155;
+  border-color: #e2e8f0;
+}
+.bu-grid .webix_hcell {
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.bu-grid .webix_cell {
+  display: flex;
+  align-items: center;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.bu-grid .webix_ss_header .webix_hcell input,
+.bu-grid .webix_ss_header .webix_hcell select {
+  font-size: 0.75rem;
+  height: 28px;
+}
+.bu-grid .webix_row_select,
+.bu-grid .webix_column > div:hover {
+  background: rgba(241, 245, 249, 0.6);
+}
+
+html[data-theme='dark'] .bu-grid.webix_dtable {
+  background: var(--gelap-kartu, #151f2f);
+  color: var(--teks, #dde4ed);
+  border-color: var(--garis, #26354b);
+}
+html[data-theme='dark'] .bu-grid .webix_hcell {
+  background: var(--gelap-kartu-2, #1b273a);
+  color: var(--teks-redup, #98a6b8);
+  border-color: var(--garis, #26354b);
+}
+html[data-theme='dark'] .bu-grid .webix_column > div {
+  border-color: var(--garis, #26354b);
+  background: transparent;
+}
+html[data-theme='dark'] .bu-grid .webix_column > div:hover {
+  background: var(--gelap-hover, #1f2c41);
+}
+html[data-theme='dark'] .bu-grid .webix_ss_header input,
+html[data-theme='dark'] .bu-grid .webix_ss_header select {
+  background: var(--gelap-input, #0f1828);
+  color: var(--teks, #dde4ed);
+  border-color: var(--garis, #26354b);
+}

@@ -6,7 +6,7 @@ import { useDaftarRuang } from '../hooks/useRuangInfo';
 import { useFeedback } from '../components/Feedback';
 import useLive from '../hooks/useLive';
 import MenuStats from '../components/MenuStats';
-import useIncrementalRows from '../hooks/useIncrementalRows';
+import WebixGrid, { esc } from '../components/WebixGrid';
 import GuestAccounts from '../components/GuestAccounts';
 
 const roleLabel = ROLE_LABEL;
@@ -63,6 +63,121 @@ function waNumber(noHp) {
   if (digits.startsWith('0')) return `62${digits.slice(1)}`;
   return digits;
 }
+
+// ---- Kolom tabel (Webix). Teks dari data selalu lewat esc(). Class Tailwind sama dengan tabel lama. ----
+const BTN = 'px-3 py-1.5 rounded-lg text-xs font-semibold border disabled:opacity-60 whitespace-nowrap';
+const pill = 'inline-flex px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap';
+
+function kolomRole(u, ctx) {
+  const { user, daftarBiro, busyId } = ctx;
+  const isSelf = u.id === user?.id;
+  if (isSelf || (u.role === 'admin' && user?.role !== 'admin')) {
+    const title = isSelf
+      ? 'Role akun sendiri tidak bisa diubah'
+      : 'Hanya Admin yang bisa mengubah role Admin';
+    return `<span class="${pill} ${roleBadge[u.role] || roleBadge.karyawan}" title="${title}">${esc(labelRole(u))}</span>`;
+  }
+  const opsi = ROLE_OPTIONS.filter((r) => r !== 'admin' || user?.role === 'admin')
+    .map(
+      (r) =>
+        `<option value="${r}"${nilaiRole(u) === r ? ' selected' : ''}>${esc(roleLabel[r])}</option>`,
+    )
+    .join('');
+  const biro = [
+    ...new Set([...daftarBiro, ...(u.role === 'ruang_rapat' ? [u.ruang_satker || ''] : [])]),
+  ]
+    .map((b) => {
+      const v = `ruang_rapat|${b}`;
+      const label = b ? `Pengelola Ruang – ${b}` : 'Pengelola Ruang (belum pilih biro)';
+      return `<option value="${esc(v)}"${nilaiRole(u) === v ? ' selected' : ''}${b ? '' : ' disabled'}>${esc(label)}</option>`;
+    })
+    .join('');
+  return `<select data-act="role" data-role="${esc(u.role)}"${busyId === u.id ? ' disabled' : ''} aria-label="Role ${esc(u.nama_lengkap)}" title="Ubah role" class="role-select h-8 pl-2.5 pr-7 rounded-full border text-xs font-semibold cursor-pointer disabled:opacity-60">${opsi}<optgroup label="Pengelola Ruang Rapat (per biro)">${biro}</optgroup></select>`;
+}
+
+const AKUN_COLUMNS = [
+  {
+    id: 'nama_lengkap',
+    header: 'Nama Lengkap',
+    width: 290,
+    sort: 'string',
+    filter: 'text',
+    html: (u, ctx) => {
+      const isSelf = u.id === ctx.user?.id;
+      const tone = u.is_active ? avatarTone[u.role] || avatarTone.karyawan : 'bg-red-100 text-red-700';
+      const reset =
+        u.reset_requested_at && u.is_active
+          ? `<div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold whitespace-nowrap"><span class="material-symbols-outlined text-[12px]">lock_reset</span>Minta reset · ${esc(fmt(u.reset_requested_at))}</div>`
+          : '';
+      return `<div class="flex items-start gap-2.5 font-semibold text-slate-800"><span class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold ${tone}">${esc(initials(u.nama_lengkap))}</span><div class="min-w-0"><div class="whitespace-nowrap">${esc(u.nama_lengkap)}${isSelf ? '<span class="ml-1.5 text-[11px] font-bold text-slate-500">(Kamu)</span>' : ''}</div>${reset}</div></div>`;
+    },
+  },
+  { id: 'email', header: 'Email', width: 240, sort: 'string', filter: 'text', html: (u) => esc(u.email) },
+  { id: 'role', header: 'Role', width: 250, sort: 'string', html: kolomRole },
+  { id: 'no_hp', header: 'No. HP', width: 140, html: (u) => esc(u.no_hp || '-') },
+  { id: 'unit_kerja', header: 'Unit Kerja', width: 200, sort: 'string', html: (u) => esc(u.unit_kerja || '-') },
+  {
+    id: 'sso_provider',
+    header: 'Login Via',
+    width: 150,
+    html: (u) => esc(u.sso_provider ? `SSO (${u.sso_provider})` : 'Email/Password'),
+  },
+  {
+    id: 'is_active',
+    header: 'Status',
+    width: 200,
+    html: (u) => {
+      const st = u.is_active
+        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+        : 'bg-red-50 text-red-700 border border-red-200';
+      const belum = !u.email_verified_at
+        ? '<div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold whitespace-nowrap" title="Belum bisa login sampai email diverifikasi"><span class="material-symbols-outlined text-[12px]">mark_email_unread</span>Belum verifikasi email</div>'
+        : '';
+      return `<div><span class="${pill} ${st}">${u.is_active ? 'Aktif' : 'Di-ban'}</span>${belum}</div>`;
+    },
+  },
+  { id: 'created_at', header: 'Tanggal Daftar', width: 170, sort: 'string', html: (u) => esc(fmt(u.created_at)) },
+  {
+    id: 'last_login_at',
+    header: 'Terakhir Login',
+    width: 180,
+    sort: 'string',
+    html: (u) =>
+      u.last_login_at
+        ? esc(fmt(u.last_login_at))
+        : '<span class="text-slate-400 italic">Belum pernah login</span>',
+  },
+  {
+    id: 'aksi',
+    header: 'Aksi',
+    width: 340,
+    html: (u, ctx) => {
+      const { user, busyId } = ctx;
+      const isSelf = u.id === user?.id;
+      const terkunci = u.role === 'admin' && user?.role !== 'admin';
+      const dis = busyId === u.id ? ' disabled' : '';
+      const out = [];
+      if (terkunci && !isSelf)
+        out.push(
+          '<span class="text-[11px] text-slate-400 italic whitespace-nowrap" title="Ban, link reset, dan verifikasi akun Admin hanya bisa dilakukan Admin">Dikelola Admin</span>',
+        );
+      if (!terkunci && u.is_active && !u.email_verified_at)
+        out.push(
+          `<button type="button" data-act="verify"${dis} title="Verifikasi email akun ini secara manual" class="${BTN} border-sky-300 bg-sky-600 text-white hover:bg-sky-700">Verifikasi</button>`,
+        );
+      if (!terkunci && u.is_active)
+        out.push(
+          `<button type="button" data-act="reset"${dis} title="Buat &amp; kirim link reset kata sandi" class="${BTN} ${u.reset_requested_at ? 'border-amber-400 bg-amber-500 text-white hover:bg-amber-600' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}">Kirim Link</button>`,
+        );
+      if (isSelf) out.push('<span class="text-[11px] text-slate-400 italic">Akun sendiri</span>');
+      else if (!terkunci)
+        out.push(
+          `<button type="button" data-act="ban"${dis} class="${BTN} transition ${u.is_active ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">${busyId === u.id ? 'Memproses...' : u.is_active ? 'Ban Akun' : 'Aktifkan'}</button>`,
+        );
+      return `<div class="flex items-center gap-2">${out.join('')}</div>`;
+    },
+  },
+];
 
 export default function Akun() {
   const { user, isAdmin, refreshResetRequests } = useAuth();
@@ -249,8 +364,18 @@ export default function Akun() {
 
   const pendingResets = data.filter((u) => u.reset_requested_at && u.is_active);
   const belumVerifikasi = data.filter((u) => !u.email_verified_at && u.is_active);
-  // Render bertahap: daftar akun bisa ribuan (lihat hooks/useIncrementalRows).
-  const { shown: shownUsers, moreRow } = useIncrementalRows(data);
+  // Tabel Webix memakai virtual scroll (hanya baris yang terlihat digambar), jadi daftar akun
+  // ribuan tetap ringan. Data tetap di state `data` di atas -> live update (useLive) tidak berubah.
+  const gridCtx = { user, daftarBiro, busyId };
+  const gridCtxKey = `${user?.id}|${user?.role}|${busyId}|${daftarBiro.join(',')}`;
+  // Ambil baris TERBARU dari state (salinan di Webix bisa tertinggal satu refetch).
+  function onGridAction(act, row, value) {
+    const target = data.find((u) => u.id === row.id) || row;
+    if (act === 'role') changeRole(target, value);
+    else if (act === 'verify') verifyEmail(target);
+    else if (act === 'reset') makeResetLink(target);
+    else if (act === 'ban') toggleBan(target);
+  }
 
   if (user && !isAdmin) return <Navigate to="/dashboard" replace />;
 
@@ -352,218 +477,15 @@ export default function Akun() {
       )}
 
       <div className="bg-white border-2 border-slate-200 rounded-2xl overflow-hidden shadow-lg shadow-slate-200/40">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b-2 border-slate-200">
-              <tr className="divide-x divide-slate-200">
-                {[
-                  'Nama Lengkap',
-                  'Email',
-                  'Role',
-                  'No. HP',
-                  'Unit Kerja',
-                  'Login Via',
-                  'Status',
-                  'Tanggal Daftar',
-                  'Terakhir Login',
-                  'Aksi',
-                ].map((h) => (
-                  <th
-                    key={h}
-                    className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase whitespace-nowrap"
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading && (
-                <tr>
-                  <td colSpan={10} className="py-8 text-center text-slate-400">
-                    Memuat data...
-                  </td>
-                </tr>
-              )}
-              {!loading && data.length === 0 && (
-                <tr>
-                  <td colSpan={10} className="py-8 text-center text-slate-400">
-                    Belum ada akun.
-                  </td>
-                </tr>
-              )}
-              {shownUsers.map((u) => {
-                const isSelf = u.id === user?.id;
-                // Akun Admin hanya bisa dikelola Admin (ban, link reset, verifikasi) -- sama dengan aturan di backend.
-                const terkunci = u.role === 'admin' && user?.role !== 'admin';
-                return (
-                  <tr key={u.id} className="divide-x divide-slate-100 hover:bg-slate-50/50">
-                    <td className="px-4 py-3 font-semibold text-slate-800">
-                      <div className="flex items-start gap-2.5">
-                        <span
-                          className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold ${u.is_active ? avatarTone[u.role] || avatarTone.karyawan : 'bg-red-100 text-red-700'}`}
-                        >
-                          {initials(u.nama_lengkap)}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="whitespace-nowrap">
-                            {u.nama_lengkap}
-                            {isSelf && (
-                              <span className="ml-1.5 text-[11px] font-bold text-slate-500">
-                                (Kamu)
-                              </span>
-                            )}
-                          </div>
-                          {u.reset_requested_at && u.is_active && (
-                            <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold whitespace-nowrap">
-                              <span className="material-symbols-outlined text-[12px]">
-                                lock_reset
-                              </span>
-                              Minta reset · {fmt(u.reset_requested_at)}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">{u.email}</td>
-                    <td className="px-4 py-3">
-                      {/* Role admin hanya bisa diberi/dicabut oleh Admin; role akun sendiri tidak bisa diubah. */}
-                      {isSelf || (u.role === 'admin' && user?.role !== 'admin') ? (
-                        <span
-                          className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${roleBadge[u.role] || roleBadge.karyawan}`}
-                          title={
-                            isSelf
-                              ? 'Role akun sendiri tidak bisa diubah'
-                              : 'Hanya Admin yang bisa mengubah role Admin'
-                          }
-                        >
-                          {labelRole(u)}
-                        </span>
-                      ) : (
-                        <select
-                          value={nilaiRole(u)}
-                          disabled={busyId === u.id}
-                          onChange={(e) => changeRole(u, e.target.value)}
-                          aria-label={`Role ${u.nama_lengkap}`}
-                          title="Ubah role"
-                          data-role={u.role}
-                          className="role-select h-8 pl-2.5 pr-7 rounded-full border text-xs font-semibold cursor-pointer disabled:opacity-60"
-                        >
-                          {ROLE_OPTIONS.filter((r) => r !== 'admin' || user?.role === 'admin').map(
-                            (r) => (
-                              <option key={r} value={r}>
-                                {roleLabel[r]}
-                              </option>
-                            ),
-                          )}
-                          {/* Pengelola Ruang Rapat per biro (Biro Umum dikelola Admin). */}
-                          <optgroup label="Pengelola Ruang Rapat (per biro)">
-                            {[
-                              ...new Set([
-                                ...daftarBiro,
-                                ...(u.role === 'ruang_rapat' ? [u.ruang_satker || ''] : []),
-                              ]),
-                            ].map((b) => (
-                              <option key={b} value={`ruang_rapat|${b}`} disabled={!b}>
-                                {b
-                                  ? `Pengelola Ruang – ${b}`
-                                  : 'Pengelola Ruang (belum pilih biro)'}
-                              </option>
-                            ))}
-                          </optgroup>
-                        </select>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{u.no_hp || '-'}</td>
-                    <td className="px-4 py-3 text-slate-600">{u.unit_kerja || '-'}</td>
-                    <td className="px-4 py-3 text-slate-600 capitalize whitespace-nowrap">
-                      {u.sso_provider ? `SSO (${u.sso_provider})` : 'Email/Password'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${u.is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}
-                      >
-                        {u.is_active ? 'Aktif' : 'Di-ban'}
-                      </span>
-                      {!u.email_verified_at && (
-                        <div
-                          className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold whitespace-nowrap"
-                          title="Belum bisa login sampai email diverifikasi"
-                        >
-                          <span className="material-symbols-outlined text-[12px]">
-                            mark_email_unread
-                          </span>
-                          Belum verifikasi email
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
-                      {fmt(u.created_at)}
-                    </td>
-                    <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
-                      {u.last_login_at ? (
-                        fmt(u.last_login_at)
-                      ) : (
-                        <span className="text-slate-400 italic">Belum pernah login</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        {terkunci && !isSelf && (
-                          <span
-                            className="text-[11px] text-slate-400 italic whitespace-nowrap"
-                            title="Ban, link reset, dan verifikasi akun Admin hanya bisa dilakukan Admin"
-                          >
-                            Dikelola Admin
-                          </span>
-                        )}
-                        {!terkunci && u.is_active && !u.email_verified_at && (
-                          <button
-                            type="button"
-                            onClick={() => verifyEmail(u)}
-                            disabled={busyId === u.id}
-                            title="Verifikasi email akun ini secara manual"
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-sky-300 bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-60 whitespace-nowrap"
-                          >
-                            Verifikasi
-                          </button>
-                        )}
-                        {!terkunci && u.is_active && (
-                          <button
-                            type="button"
-                            onClick={() => makeResetLink(u)}
-                            disabled={busyId === u.id}
-                            title="Buat & kirim link reset kata sandi"
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border disabled:opacity-60 whitespace-nowrap ${u.reset_requested_at ? 'border-amber-400 bg-amber-500 text-white hover:bg-amber-600' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
-                          >
-                            Kirim Link
-                          </button>
-                        )}
-                        {isSelf ? (
-                          <span className="text-[11px] text-slate-400 italic">Akun sendiri</span>
-                        ) : terkunci ? null : (
-                          <button
-                            type="button"
-                            onClick={() => toggleBan(u)}
-                            disabled={busyId === u.id}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border disabled:opacity-60 transition ${u.is_active ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
-                          >
-                            {busyId === u.id
-                              ? 'Memproses...'
-                              : u.is_active
-                                ? 'Ban Akun'
-                                : 'Aktifkan'}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-              {moreRow(10)}
-            </tbody>
-          </table>
-        </div>
+        <WebixGrid
+          rows={data}
+          columns={AKUN_COLUMNS}
+          ctx={gridCtx}
+          ctxKey={gridCtxKey}
+          onAction={onGridAction}
+          loading={loading}
+          emptyText="Belum ada akun."
+        />
       </div>
 
       {/* Akun tamu dari login Google di landing page (booking ruang rapat) -- tabel guest_accounts. */}
