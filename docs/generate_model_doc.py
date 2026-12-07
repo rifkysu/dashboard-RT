@@ -1067,11 +1067,12 @@ def isi_aplikasi():
             "Pencarian dan filter pill: merek, status, tahun perolehan; tab Roda 2/4/6.",
             "Kartu ringkasan per tab (Total, Tersedia, Digunakan, Servis); kartu status sekaligus filter cepat.",
             "**Pinjam kendaraan** (tombol *Pinjam* di kolom Aksi, semua pegawai): form mengikuti formulir kertas "
-            "*format pinjam mobil* - Merk/Type Mobil & Nomor TNKB (otomatis), Keperluan, Tanggal pemakaian pukul ... s.d ..., "
+            "*format pinjam mobil* - Merk/Type Mobil & Nomor TNKB (otomatis), Keperluan, Tanggal pemakaian & pukul pinjam (\"s.d\" = pukul dikembalikan dari form pengembalian), "
             "Peminjam & Pemakai Kendaraan Dinas. **Pengembalian** lewat tombol *Kembalikan* (di riwayat peminjaman, dan di kolom Aksi tabel "
             "selama ada peminjaman yang belum dikembalikan): kondisi + tanggal & pukul dikembalikan wajib, diterima opsional; tombol "
             "*Simpan & Export PDF* langsung mengunduh formulirnya. Kolom Status menampilkan keterangan *Dipinjam* (tanggal, jam, peminjam); "
-            "kolom Aksi (Detail, Pinjam, Kembalikan) menempel di kanan saat tabel digulir. Satu kendaraan tidak bisa dipinjam pada jam yang beririsan di tanggal yang sama "
+            "kolom Aksi (Detail, Pinjam, Kembalikan) menempel di kanan saat tabel digulir. Masa pinjam (tanggal+jam pinjam s.d tanggal+jam dikembalikan; belum kembali = masih terbuka) "
+            "tidak boleh beririsan dengan peminjaman lain kendaraan itu, jadi kendaraan yang belum dikembalikan tidak bisa dipinjam lagi "
             "(409, dicek dengan kunci per kendaraan); kendaraan berstatus Servis tidak bisa dipinjam. Ubah/hapus hanya pembuatnya "
             "atau Admin/Kabag (403). Tabel `kendaraan_pinjam` (migration 0044); setiap pinjam/ubah/hapus tercatat di Riwayat.",
             "**Export PDF** (satu file berisi peminjaman + pengembalian; bagian yang belum diisi tercetak kosong) dibuat di browser (jsPDF, `frontend/src/utils/pdfPinjamKendaraan.js`) dengan tata letak "
@@ -1348,7 +1349,7 @@ def isi_aplikasi():
             ["kendaraan_service", "Riwayat service",
              "unik (kendaraan_id, tanggal_service); ikut terhapus bersama kendaraan"],
             ["kendaraan_pinjam", "Peminjaman kendaraan",
-             "keperluan, tanggal_pakai, jam_mulai..jam_selesai (CHECK jam_selesai > jam_mulai), nama_peminjam/pemakai, kondisi, "
+             "keperluan, tanggal_pakai, jam_mulai (jam pinjam; jam selesai = jam_kembali, kolom jam_selesai dihapus migration 0045), nama_peminjam/pemakai, kondisi, "
              "tanggal & jam kembali/terima (opsional); index (kendaraan_id, tanggal_pakai); ikut terhapus bersama kendaraan"],
             ["ruang_rapat", "Booking ruang rapat",
              "booking_date..end_date (CHECK end_date >= booking_date); end_time > start_time; batal = "
@@ -1378,8 +1379,8 @@ def isi_aplikasi():
              "nama file dokumentasi final maks. 255 karakter."],
             ["Kendaraan", "Nama barang dari daftar BMN; jenis Roda 2/4/6; No Polisi unik (dicek sebelum foto/dokumen disimpan); "
              "saat edit, kendaraan dicek masih ada sebelum foto/dokumen disimpan; tanggal tahun 1950-2100, masa berlaku STNK & waktu pajak tidak sebelum tanggal perolehan; tanggal service tidak melebihi hari ini "
-             "dan tidak ganda per tanggal; maks. 6 foto. Peminjaman: keperluan & nama peminjam wajib, jam selesai > jam mulai, tidak bentrok "
-             "jam di tanggal yang sama; tanggal & jam dikembalikan/diterima bebas dipilih (hanya dicek valid). Di modal Detail: mengosongkan tanggal & keluar dari status Servis tanpa "
+             "dan tidak ganda per tanggal; maks. 6 foto. Peminjaman: keperluan, tanggal, jam pinjam & nama peminjam wajib; masa pinjam "
+             "tidak beririsan dengan peminjaman lain; tanggal & jam dikembalikan/diterima bebas dipilih (hanya dicek valid). Di modal Detail: mengosongkan tanggal & keluar dari status Servis tanpa "
              "riwayat service minta konfirmasi."],
             ["Ruang Rapat", "Jam selesai > jam mulai; rentang maks. 90 hari; tidak boleh beririsan tanggal+jam "
              "di ruangan yang sama; Nama & No. HP PIC serta nota dinas PDF wajib (kecuali Admin/Kabag), nama PIC harus berisi huruf (\"-\" saja ditolak); No. HP PIC format 08... / +628... (sama dengan Daftar Akun; nilai lama seperti \"-\" tetap diterima selama tidak diubah); nomor surat maks. 100 karakter; nama file surat maks. 255 "

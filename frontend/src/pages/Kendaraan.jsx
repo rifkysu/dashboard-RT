@@ -719,10 +719,9 @@ export default function Kendaraan() {
                           >
                             <span className="material-symbols-outlined">car_rental</span>
                             <span>
-                              Dipinjam · {fmtDate(x.pinjam_aktif.tanggal_pakai)}
+                              Dipinjam sejak {fmtDate(x.pinjam_aktif.tanggal_pakai)}
                               <br />
-                              {x.pinjam_aktif.jam_mulai}–{x.pinjam_aktif.jam_selesai} ·{' '}
-                              {x.pinjam_aktif.nama_peminjam}
+                              pukul {x.pinjam_aktif.jam_mulai} · {x.pinjam_aktif.nama_peminjam}
                             </span>
                           </div>
                         )}

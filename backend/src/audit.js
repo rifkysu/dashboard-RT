@@ -93,7 +93,7 @@ const MODUL = {
   },
   'kendaraan-pinjam': {
     fields: {
-      keperluan: ['Keperluan'], tanggal_pakai: ['Tanggal pemakaian', 'tanggal'], jam_mulai: ['Jam mulai', 'jam'], jam_selesai: ['Jam selesai', 'jam'],
+      keperluan: ['Keperluan'], tanggal_pakai: ['Tanggal pemakaian', 'tanggal'], jam_mulai: ['Jam pinjam', 'jam'],
       nama_peminjam: ['Peminjam'], nama_pemakai: ['Pemakai'], kondisi: ['Kondisi saat kembali'],
       tanggal_kembali: ['Tanggal dikembalikan', 'tanggal'], jam_kembali: ['Jam dikembalikan', 'jam'],
       tanggal_terima: ['Tanggal diterima', 'tanggal'], jam_terima: ['Jam diterima', 'jam'],

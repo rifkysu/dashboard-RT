@@ -52,7 +52,6 @@ const checks = {
     'keperluan',
     'tanggal_pakai',
     'jam_mulai',
-    'jam_selesai',
     'nama_peminjam',
     'nama_pemakai',
     'kondisi',

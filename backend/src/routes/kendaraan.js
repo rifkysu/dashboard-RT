@@ -104,7 +104,6 @@ const WITH_SERVICE_SUMMARY = {
       id: true,
       tanggal_pakai: true,
       jam_mulai: true,
-      jam_selesai: true,
       nama_peminjam: true,
       created_by: true,
     },
@@ -136,7 +135,6 @@ const serialize = (row) => {
           ...aktif,
           tanggal_pakai: dateOnly(aktif.tanggal_pakai),
           jam_mulai: timeOnly(aktif.jam_mulai),
-          jam_selesai: timeOnly(aktif.jam_selesai),
         }
       : null,
     created_by_name: createdBy?.nama_lengkap || null,
@@ -729,7 +727,6 @@ const serializePinjam = (r) => ({
   ...r,
   tanggal_pakai: dateOnly(r.tanggal_pakai),
   jam_mulai: timeOnly(r.jam_mulai),
-  jam_selesai: timeOnly(r.jam_selesai),
   tanggal_kembali: dateOnly(r.tanggal_kembali),
   jam_kembali: timeOnly(r.jam_kembali),
   tanggal_terima: dateOnly(r.tanggal_terima),
@@ -743,10 +740,7 @@ function pinjamPayload(b) {
   if (!text(b.keperluan, 500, true)) return { error: 'Keperluan wajib diisi (maksimal 500 karakter).' };
   if (!realDate(b.tanggal_pakai)) return { error: 'Tanggal pemakaian wajib diisi dengan tanggal yang valid.' };
   if (typeof b.jam_mulai !== 'string' || !TIME_RE.test(b.jam_mulai))
-    return { error: 'Jam mulai pemakaian wajib diisi (format JJ:MM).' };
-  if (typeof b.jam_selesai !== 'string' || !TIME_RE.test(b.jam_selesai))
-    return { error: 'Jam selesai pemakaian wajib diisi (format JJ:MM).' };
-  if (b.jam_selesai <= b.jam_mulai) return { error: 'Jam selesai harus setelah jam mulai.' };
+    return { error: 'Jam pinjam wajib diisi (format JJ:MM).' };
   if (!text(b.nama_peminjam, 150, true)) return { error: 'Nama peminjam wajib diisi (maksimal 150 karakter).' };
   if (!text(b.nama_pemakai, 150)) return { error: 'Nama pemakai maksimal 150 karakter.' };
   if (!text(b.kondisi, 255)) return { error: 'Kondisi kendaraan maksimal 255 karakter.' };
@@ -766,7 +760,6 @@ function pinjamPayload(b) {
       keperluan: b.keperluan.trim(),
       tanggal_pakai: toDate(b.tanggal_pakai),
       jam_mulai: toTime(b.jam_mulai),
-      jam_selesai: toTime(b.jam_selesai),
       nama_peminjam: b.nama_peminjam.trim(),
       nama_pemakai: optText(b.nama_pemakai),
       kondisi: optText(b.kondisi),
@@ -784,26 +777,50 @@ class PinjamError extends Error {
     this.status = status;
   }
 }
-// Satu kendaraan tidak bisa dipinjam dua kali pada jam yang beririsan di tanggal yang sama. Dicek di dalam
-// transaksi dengan kunci per kendaraan, supaya dua pengajuan bersamaan tidak lolos berbarengan.
+// Masa pinjam = dari tanggal+jam pinjam s.d tanggal+jam dikembalikan (jam selesai tidak diisi di form
+// peminjaman; diambil dari form pengembalian). Belum dikembalikan = masa pinjam masih terbuka.
+// Masa pinjam dua peminjaman satu kendaraan tidak boleh beririsan -- jadi selama kendaraan belum dikembalikan,
+// tidak bisa dipinjam lagi. Dicek di dalam transaksi dengan kunci per kendaraan, supaya dua pengajuan
+// bersamaan tidak lolos berbarengan. Nilai "YYYY-MM-DD HH:MM" bisa dibandingkan sebagai teks.
+const TERBUKA = '9999-12-31 23:59';
+const masaMulai = (tgl, jam) => `${dateOnly(tgl)} ${timeOnly(jam)}`;
+const masaSelesai = (tgl, jam) => (tgl ? `${dateOnly(tgl)} ${jam ? timeOnly(jam) : '23:59'}` : TERBUKA);
 async function cekBentrokPinjam(tx, kendaraanId, data, excludeId) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'kendaraan_pinjam:' + kendaraanId}))`;
-  const c = await tx.kendaraanPinjam.findFirst({
+  const mulai = masaMulai(data.tanggal_pakai, data.jam_mulai);
+  const selesai = masaSelesai(data.tanggal_kembali, data.jam_kembali);
+  const calon = await tx.kendaraanPinjam.findMany({
     where: {
       kendaraan_id: kendaraanId,
-      tanggal_pakai: data.tanggal_pakai,
-      jam_mulai: { lt: data.jam_selesai },
-      jam_selesai: { gt: data.jam_mulai },
       ...(excludeId ? { id: { not: excludeId } } : {}),
+      // Penyaring kasar per tanggal; irisan jam dihitung di bawah.
+      OR: [{ tanggal_kembali: null }, { tanggal_kembali: { gte: data.tanggal_pakai } }],
+      ...(data.tanggal_kembali ? { tanggal_pakai: { lte: data.tanggal_kembali } } : {}),
     },
-    select: { nama_peminjam: true, tanggal_pakai: true, jam_mulai: true, jam_selesai: true },
+    select: {
+      nama_peminjam: true,
+      tanggal_pakai: true,
+      jam_mulai: true,
+      tanggal_kembali: true,
+      jam_kembali: true,
+    },
+    orderBy: [{ tanggal_pakai: 'asc' }, { jam_mulai: 'asc' }],
   });
-  if (c)
-    throw new PinjamError(
-      409,
-      `Kendaraan sudah dipinjam ${c.nama_peminjam} pada ${fmtTgl(dateOnly(c.tanggal_pakai))} pukul ` +
-        `${timeOnly(c.jam_mulai)}–${timeOnly(c.jam_selesai)}.`,
-    );
+  const c = calon.find(
+    (x) =>
+      masaMulai(x.tanggal_pakai, x.jam_mulai) < selesai &&
+      masaSelesai(x.tanggal_kembali, x.jam_kembali) > mulai,
+  );
+  if (!c) return;
+  const sejak = `${fmtTgl(dateOnly(c.tanggal_pakai))} pukul ${timeOnly(c.jam_mulai)}`;
+  throw new PinjamError(
+    409,
+    c.tanggal_kembali
+      ? `Kendaraan sedang dipinjam ${c.nama_peminjam} pada ${sejak} s.d ` +
+          `${fmtTgl(dateOnly(c.tanggal_kembali))}${c.jam_kembali ? ` pukul ${timeOnly(c.jam_kembali)}` : ''}.`
+      : `Kendaraan masih dipinjam ${c.nama_peminjam} sejak ${sejak} dan belum dikembalikan. ` +
+          'Catat pengembaliannya dulu.',
+  );
 }
 const bolehKelola = (req, row) => isAdminRole(req.user.role) || row.created_by === req.user.id;
 const VEHICLE_REF = { id: true, plate: true, merk: true, tipe: true, nama_barang: true, status: true };

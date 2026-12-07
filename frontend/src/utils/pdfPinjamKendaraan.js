@@ -68,7 +68,11 @@ export async function unduhPdfPinjam(vehicle, pinjam) {
   isian('Nomor TNKB', [vehicle.plate, vehicle.plat_khusus].filter(Boolean).join(' / '));
   isian('Keperluan', pinjam.keperluan);
   isian('Tanggal pemakaian', tanggalPanjang(pinjam.tanggal_pakai));
-  doc.text(`pukul   ${pinjam.jam_mulai || '.....'}   s.d   ${pinjam.jam_selesai || '.....'}`, xIsi, y);
+  // Jam selesai = pukul dikembalikan (form pengembalian); tanggal ikut ditulis bila beda hari.
+  const sampai = pinjam.jam_kembali
+    ? `${pinjam.tanggal_kembali && pinjam.tanggal_kembali !== pinjam.tanggal_pakai ? `${tanggalPendek(pinjam.tanggal_kembali)} ` : ''}${pinjam.jam_kembali}`
+    : '.....';
+  doc.text(`pukul   ${pinjam.jam_mulai || '.....'}   s.d   ${sampai}`, xIsi, y);
   y += 14;
 
   // Tabel pengembalian: 3 kolom (kondisi | peminjam | pemakai).

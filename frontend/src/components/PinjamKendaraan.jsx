@@ -35,7 +35,6 @@ const PINJAM_KOSONG = {
   keperluan: '',
   tanggal_pakai: '',
   jam_mulai: '',
-  jam_selesai: '',
   nama_peminjam: '',
   nama_pemakai: '',
 };
@@ -53,8 +52,7 @@ const sudahKembali = (item) => Boolean(item.tanggal_kembali);
 function cekPinjam(f) {
   if (!f.keperluan.trim()) return 'Keperluan wajib diisi.';
   if (!f.tanggal_pakai) return 'Tanggal pemakaian wajib diisi.';
-  if (!f.jam_mulai || !f.jam_selesai) return 'Jam pemakaian (pukul ... s.d ...) wajib diisi.';
-  if (f.jam_selesai <= f.jam_mulai) return 'Jam selesai harus setelah jam mulai.';
+  if (!f.jam_mulai) return 'Jam pinjam wajib diisi.';
   if (!f.nama_peminjam.trim()) return 'Nama peminjam wajib diisi.';
   return null;
 }
@@ -237,7 +235,7 @@ export default function PinjamKendaraan({ vehicle, kembalikanId = null, onClose 
   async function hapus(item) {
     const ok = await confirm({
       title: 'Hapus data peminjaman?',
-      message: `Peminjaman oleh ${item.nama_peminjam} tanggal ${fmtDate(item.tanggal_pakai)} (${item.jam_mulai}–${item.jam_selesai}) akan dihapus.`,
+      message: `Peminjaman oleh ${item.nama_peminjam} tanggal ${fmtDate(item.tanggal_pakai)} pukul ${item.jam_mulai} akan dihapus.`,
       confirmText: 'Ya, Hapus',
       tone: 'danger',
     });
@@ -343,23 +341,18 @@ export default function PinjamKendaraan({ vehicle, kembalikanId = null, onClose 
               </Baris>
               <Baris label="Tanggal pemakaian" wajib>
                 <DateInput value={form.tanggal_pakai} onChange={set('tanggal_pakai')} className={inputCls} />
-                <div className="mt-2 flex items-center gap-2 text-sm text-slate-700">
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-700">
                   <span>pukul</span>
                   <input
                     type="time"
                     value={form.jam_mulai}
                     onChange={set('jam_mulai')}
-                    aria-label="Jam mulai pemakaian"
+                    aria-label="Jam pinjam"
                     className={`${inputCls} w-32`}
                   />
-                  <span>s.d</span>
-                  <input
-                    type="time"
-                    value={form.jam_selesai}
-                    onChange={set('jam_selesai')}
-                    aria-label="Jam selesai pemakaian"
-                    className={`${inputCls} w-32`}
-                  />
+                  <span className="text-xs text-slate-500">
+                    s.d jam dikembalikan (diisi saat <b>Kembalikan</b>)
+                  </span>
                 </div>
               </Baris>
               <Baris label="Peminjam Kendaraan Dinas" wajib>
@@ -435,7 +428,9 @@ export default function PinjamKendaraan({ vehicle, kembalikanId = null, onClose 
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="text-sm font-semibold text-slate-800">
-                              {fmtDate(item.tanggal_pakai)} · {item.jam_mulai}–{item.jam_selesai}
+                              {fmtDate(item.tanggal_pakai)} · pukul {item.jam_mulai}
+                              {balik &&
+                                ` s.d ${item.tanggal_kembali !== item.tanggal_pakai ? `${fmtDate(item.tanggal_kembali)} ` : ''}${item.jam_kembali || ''}`}
                             </div>
                             <div className="text-xs text-slate-700 mt-0.5 break-words">
                               {item.keperluan}
@@ -533,8 +528,8 @@ export default function PinjamKendaraan({ vehicle, kembalikanId = null, onClose 
                   Pengembalian Kendaraan
                 </div>
                 <div className="text-sm font-semibold text-slate-800 mt-1">
-                  {vehicle.plate} · {fmtDate(kembali.item.tanggal_pakai)} {kembali.item.jam_mulai}–
-                  {kembali.item.jam_selesai}
+                  {vehicle.plate} · dipinjam {fmtDate(kembali.item.tanggal_pakai)} pukul{' '}
+                  {kembali.item.jam_mulai}
                 </div>
                 <div className="text-xs text-slate-500">Peminjam: {kembali.item.nama_peminjam}</div>
               </div>
