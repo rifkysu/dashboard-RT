@@ -6,6 +6,7 @@ import { useFeedback } from '../components/Feedback';
 import useLive from '../hooks/useLive';
 import MenuStats from '../components/MenuStats';
 import DateInput from '../components/ui/date-input';
+import { exportExcel, waktuExcel } from '../utils/exportExcel';
 
 // Menu "Riwayat Aktivitas" (Admin/Kabag): siapa melakukan apa, kapan, di data mana, dan apa yang berubah
 // di Pemeliharaan, Pengadaan, Kendaraan, Ruang Rapat, dan Akun. Baca-saja -- riwayat tidak bisa diubah/dihapus
@@ -47,6 +48,26 @@ const AKSI = {
     label: 'Hapus service',
     cls: 'bg-red-50 text-red-700 border-red-200',
     icon: 'home_repair_service',
+  },
+  'pinjam-tambah': {
+    label: 'Pinjam kendaraan',
+    cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: 'car_rental',
+  },
+  'pinjam-ubah': {
+    label: 'Ubah peminjaman',
+    cls: 'bg-sky-50 text-sky-700 border-sky-200',
+    icon: 'car_rental',
+  },
+  'pinjam-kembali': {
+    label: 'Pengembalian kendaraan',
+    cls: 'bg-teal-50 text-teal-700 border-teal-200',
+    icon: 'assignment_return',
+  },
+  'pinjam-hapus': {
+    label: 'Hapus peminjaman',
+    cls: 'bg-red-50 text-red-700 border-red-200',
+    icon: 'car_rental',
   },
   'foto-tambah': {
     label: 'Tambah foto',
@@ -118,11 +139,11 @@ const AKSI = {
 };
 // Pilihan filter aksi (beberapa aksi sejenis digabung).
 const FILTER_AKSI = [
-  { value: 'tambah,service-tambah,foto-tambah,daftar,daftar-ulang', label: 'Tambah / daftar' },
-  { value: 'ubah,service-ubah,foto-ubah,foto-urutan,maintenance,buka-maintenance', label: 'Ubah' },
-  { value: 'hapus,service-hapus,foto-hapus', label: 'Hapus' },
+  { value: 'tambah,service-tambah,pinjam-tambah,foto-tambah,daftar,daftar-ulang', label: 'Tambah / daftar' },
+  { value: 'ubah,service-ubah,pinjam-ubah,pinjam-kembali,foto-ubah,foto-urutan,maintenance,buka-maintenance', label: 'Ubah' },
+  { value: 'hapus,service-hapus,pinjam-hapus,foto-hapus', label: 'Hapus' },
   { value: 'batal,batal-sebagian', label: 'Batal booking' },
-  { value: 'hapus,service-hapus,foto-hapus,batal,batal-sebagian', label: 'Semua hapus & batal' },
+  { value: 'hapus,service-hapus,pinjam-hapus,foto-hapus,batal,batal-sebagian', label: 'Semua hapus & batal' },
   {
     value: 'role,ban,aktifkan,verifikasi-email,link-reset,blokir-tamu,buka-blokir-tamu',
     label: 'Pengelolaan akun',
@@ -286,16 +307,38 @@ export default function Riwayat() {
   async function unduh() {
     setMengunduh(true);
     try {
-      const r = await api.get('/riwayat/export', { params: query, responseType: 'blob' });
-      const url = URL.createObjectURL(r.data);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `riwayat_aktivitas_${new Date().toLocaleDateString('sv-SE')}.csv`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast(
-        `${r.headers['x-total-rows'] || ''} baris riwayat diunduh (CSV, bisa dibuka di Excel).`.trim(),
-      );
+      const r = await api.get('/riwayat/export', { params: { ...query, format: 'json' } });
+      const rows = r.data.data || [];
+      if (!rows.length) {
+        toast('Tidak ada riwayat yang sesuai filter untuk diunduh.', 'info');
+        return;
+      }
+      await exportExcel({
+        filename: `riwayat_aktivitas_${new Date().toLocaleDateString('sv-SE')}`,
+        sheet: 'Riwayat Aktivitas',
+        rows,
+        columns: [
+          {
+            header: 'Waktu (WIB)',
+            width: 150,
+            type: 'date',
+            format: 'dd/mm/yyyy hh:mm:ss',
+            value: (x) => waktuExcel(x.waktu_wib),
+          },
+          { header: 'Modul', width: 130, value: (x) => x.modul },
+          { header: 'Aksi', width: 110, value: (x) => x.aksi },
+          { header: 'Kode / Ref', width: 120, value: (x) => x.ref_kode },
+          { header: 'Data', width: 220, value: (x) => x.ref_label },
+          { header: 'Pelaku', width: 160, value: (x) => x.aktor_nama },
+          { header: 'Tipe Pelaku', width: 100, value: (x) => x.aktor_tipe },
+          { header: 'Role', width: 100, value: (x) => x.aktor_role },
+          { header: 'Email Pelaku', width: 200, value: (x) => x.aktor_email },
+          { header: 'Detail', width: 360, value: (x) => x.detail },
+          { header: 'Keterangan', width: 220, value: (x) => x.keterangan },
+          { header: 'IP', width: 120, value: (x) => x.ip },
+        ],
+      });
+      toast(`${rows.length} baris riwayat diunduh ke Excel.`);
     } catch {
       setError('Gagal mengunduh riwayat aktivitas.');
     } finally {
@@ -495,7 +538,7 @@ export default function Riwayat() {
               className="h-10 px-3 rounded-lg bg-dinas text-white text-xs font-semibold hover:bg-dinas-dark disabled:opacity-50 inline-flex items-center gap-1 whitespace-nowrap"
             >
               <span className="material-symbols-outlined text-[16px]">download</span>
-              {mengunduh ? 'Mengunduh…' : 'Unduh CSV'}
+              {mengunduh ? 'Mengunduh…' : 'Unduh Excel'}
             </button>
           </div>
         </div>

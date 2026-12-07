@@ -13,7 +13,7 @@ import MenuStats from '../components/MenuStats';
 import { RuangFotoButton, RuangPilihanInfo } from '../components/RuangFoto';
 import BagianTabs, { useBagian, RuangOptions } from '../components/BagianTabs';
 import { useDaftarRuang } from '../hooks/useRuangInfo';
-import { excelCell } from '../utils/excelCell';
+import { exportExcel, tanggalExcel } from '../utils/exportExcel';
 import DateInput from '../components/ui/date-input';
 
 const STATUS_META = {
@@ -399,23 +399,18 @@ export default function RuangRapat() {
         });
         return;
       }
-      const esc = excelCell; // escape HTML + rumus Excel (=, +, -, @) dari agenda/PIC tamu tidak dijalankan
-      const tgl = (v) =>
-        new Date(`${v}T00:00:00`).toLocaleDateString('id-ID', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-        });
-      const headers = ['Tanggal', 'Ruang Rapat', 'Nama Rapat', 'PIC', 'Nomor Surat'];
-      // mso-number-format:@ -> Excel memperlakukan sebagai teks (nomor surat & tanggal tidak diubah otomatis)
-      const html = `<table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((x) => `<tr>${[tgl(x.day), x.room, x.title, x.pic, x.nomor_surat || '-'].map((v) => `<td style="mso-number-format:'\@'">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-      const blob = new Blob([`﻿${html}`], { type: 'application/vnd.ms-excel' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `jadwal_ruang_rapat_${mulai}_sd_${sampai}.xls`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await exportExcel({
+        filename: `jadwal_ruang_rapat_${mulai}_sd_${sampai}`,
+        sheet: 'Jadwal Ruang Rapat',
+        rows,
+        columns: [
+          { header: 'Tanggal', width: 110, type: 'date', value: (x) => tanggalExcel(x.day) },
+          { header: 'Ruang Rapat', width: 180, value: (x) => x.room },
+          { header: 'Nama Rapat', width: 300, value: (x) => x.title },
+          { header: 'PIC', width: 160, value: (x) => x.pic },
+          { header: 'Nomor Surat', width: 200, value: (x) => x.nomor_surat || '-' },
+        ],
+      });
       setError('');
       toast(`${rows.length} baris jadwal berhasil diexport ke Excel.`);
     } catch (e) {

@@ -127,7 +127,7 @@ router.get('/ringkasan', async (req, res) => {
       prisma.riwayatAktivitas.count({
         where: {
           waktu: { gte: tigaPuluhHari },
-          aksi: { in: ['hapus', 'batal', 'batal-sebagian', 'service-hapus', 'foto-hapus'] },
+          aksi: { in: ['hapus', 'batal', 'batal-sebagian', 'service-hapus', 'pinjam-hapus', 'foto-hapus'] },
         },
       }),
       prisma.riwayatAktivitas.groupBy({
@@ -211,7 +211,6 @@ router.get('/export', async (req, res) => {
       orderBy: [{ waktu: 'desc' }, { id: 'desc' }],
       take: MAX_EXPORT,
     });
-    const csv = csvCell; // nilai diawali = + - @ tidak dibaca Excel sebagai rumus (lihat src/csv.js)
     const detail = (p) =>
       Array.isArray(p)
         ? p
@@ -222,6 +221,27 @@ router.get('/export', async (req, res) => {
             )
             .join('; ')
         : '';
+    // format=json: data mentah untuk dibuat .xlsx di browser (webix.toExcel, lihat
+    // frontend/src/utils/exportExcel.js). Filter & batas MAX_EXPORT sama dengan CSV di bawah.
+    if (req.query.format === 'json') {
+      return res.json({
+        data: rows.map((r) => ({
+          waktu_wib: new Date(+r.waktu + 7 * 3600000).toISOString().slice(0, 19), // YYYY-MM-DDTHH:mm:ss
+          modul: MODUL_LABEL[r.modul] || r.modul,
+          aksi: r.aksi,
+          ref_kode: r.ref_kode,
+          ref_label: r.ref_label,
+          aktor_nama: r.aktor_nama,
+          aktor_tipe: r.aktor_tipe,
+          aktor_role: r.aktor_role,
+          aktor_email: r.aktor_email,
+          detail: detail(r.perubahan),
+          keterangan: r.keterangan,
+          ip: r.ip,
+        })),
+      });
+    }
+    const csv = csvCell; // nilai diawali = + - @ tidak dibaca Excel sebagai rumus (lihat src/csv.js)
     const lines = [
       [
         'Waktu (WIB)',

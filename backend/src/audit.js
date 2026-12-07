@@ -91,6 +91,15 @@ const MODUL = {
     fields: { tanggal_service: ['Tanggal service', 'tanggal'], bagian_service: ['Bagian yang diservis'] },
     files: { invoice_document_file_path: ['Invoice service', 'invoice_document_name'] },
   },
+  'kendaraan-pinjam': {
+    fields: {
+      keperluan: ['Keperluan'], tanggal_pakai: ['Tanggal pemakaian', 'tanggal'], jam_mulai: ['Jam mulai', 'jam'], jam_selesai: ['Jam selesai', 'jam'],
+      nama_peminjam: ['Peminjam'], nama_pemakai: ['Pemakai'], kondisi: ['Kondisi saat kembali'],
+      tanggal_kembali: ['Tanggal dikembalikan', 'tanggal'], jam_kembali: ['Jam dikembalikan', 'jam'],
+      tanggal_terima: ['Tanggal diterima', 'tanggal'], jam_terima: ['Jam diterima', 'jam'],
+    },
+    files: {},
+  },
   'ruang-rapat': {
     fields: {
       agenda: ['Agenda'], nomor_surat: ['Nomor surat'], room: ['Ruangan'], pic: ['PIC'], pic_phone: ['No. HP PIC'],
@@ -193,6 +202,7 @@ const potong = (v, n) => (v == null ? null : String(v).slice(0, n));
  * Catat satu aktivitas. Tidak pernah melempar error.
  *   modul   : 'pemeliharaan' | 'pengadaan' | 'kendaraan' | 'ruang-rapat' | 'ruangan' | 'akun'
  *   aksi    : 'tambah' | 'ubah' | 'hapus' | 'batal' | 'batal-sebagian' | 'service-tambah' | 'service-ubah' | 'service-hapus'
+ *             | 'pinjam-tambah' | 'pinjam-ubah' | 'pinjam-kembali' | 'pinjam-hapus'
  *             | 'foto-tambah' | 'foto-ubah' | 'foto-hapus' | 'foto-urutan'
  *             | 'role' | 'ban' | 'aktifkan' | 'verifikasi-email' | 'link-reset' | 'blokir-tamu' | 'buka-blokir-tamu'
  *   ref     : { id, kode, label, grup? } data yang disentuh (grup = kunci "Riwayat data ini" lintas baris)

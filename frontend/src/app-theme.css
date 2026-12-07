@@ -1032,6 +1032,180 @@ html:not([data-theme='dark']) .menu-page .menu-stat:focus-visible {
 .detail-btn:hover {
   background: #dbe4f0;
 }
+
+/* ---- Kolom Aksi tabel Kendaraan ------------------------------------------
+   Tombol seragam (lebar, tinggi, ikon) ditumpuk rapi; kolom menempel di kanan saat
+   tabel digulir ke samping supaya aksi selalu terlihat. */
+.aksi-sticky {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: #ffffff;
+  box-shadow: inset 1px 0 0 var(--garis, #e2e8f0), -8px 0 12px -10px rgba(15, 23, 42, 0.25);
+}
+thead .aksi-sticky {
+  background: #f8fafc;
+}
+tr:hover > .aksi-sticky {
+  background: #fbfcfd;
+}
+.aksi-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 124px;
+  margin: 0 auto;
+  padding: 10px 0;
+}
+.aksi-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+.aksi-btn .material-symbols-outlined {
+  font-size: 17px;
+}
+.aksi-btn:hover {
+  transform: translateY(-1px);
+}
+.aksi-btn:disabled {
+  opacity: 0.6;
+  transform: none;
+}
+.aksi-btn--detail {
+  background: var(--dinas-soft);
+  color: var(--dinas);
+  border-color: rgba(30, 58, 95, 0.18);
+}
+.aksi-btn--detail:hover {
+  background: #dbe4f0;
+}
+.aksi-btn--pinjam {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+.aksi-btn--pinjam:hover {
+  background: #d1fae5;
+}
+.aksi-btn--kembali {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fcd34d;
+}
+.aksi-btn--kembali:hover {
+  background: #fef3c7;
+}
+/* Keterangan "Dipinjam" di bawah pill status. */
+.pinjam-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #b45309;
+  font-weight: 600;
+}
+.pinjam-info .material-symbols-outlined {
+  font-size: 14px;
+}
+
+/* ---- Modal Peminjaman Kendaraan ----------------------------------------- */
+.pinjam-aksi {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  transition: background 0.15s;
+}
+.pinjam-aksi .material-symbols-outlined {
+  font-size: 16px;
+}
+.pinjam-aksi:hover {
+  background: #f8fafc;
+}
+.pinjam-aksi:disabled {
+  opacity: 0.6;
+}
+.pinjam-aksi--kembali {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+.pinjam-aksi--kembali:hover {
+  background: #115e59;
+}
+.pinjam-aksi--pdf {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+.pinjam-aksi--pdf:hover {
+  background: #d1fae5;
+}
+.pinjam-aksi--hapus {
+  border-color: #fecaca;
+  color: #dc2626;
+}
+.pinjam-aksi--hapus:hover {
+  background: #fef2f2;
+}
+.pinjam-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pinjam-status .material-symbols-outlined {
+  font-size: 14px;
+}
+.pinjam-status.is-kembali {
+  background: #d1fae5;
+  color: #047857;
+}
+.pinjam-status.is-dipinjam {
+  background: #fef3c7;
+  color: #b45309;
+}
+.pinjam-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  background: #ffffff;
+}
+.pinjam-chip:hover {
+  background: #f8fafc;
+}
+.pinjam-chip.is-aktif {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
 .vehicle-detail-modal {
   background: #ffffff;
   color: #0f172a;
@@ -1043,6 +1217,10 @@ html:not([data-theme='dark']) .menu-page .menu-stat:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+/* Judul di header gelap tetap putih (aturan .menu-page .fixed h2 di atas memaksa warna tinta gelap). */
+.menu-page .fixed .vehicle-detail-head h2 {
+  color: #fff !important;
 }
 .vehicle-detail-icon {
   width: 52px;

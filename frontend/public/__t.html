@@ -1,0 +1,7 @@
+<!DOCTYPE html><html><body style="margin:0"><iframe id="f" style="width:1440px;height:1600px;border:0"></iframe><script>
+localStorage.setItem('token', "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwiZW1haWwiOiJtaWNoYWVscmFwaGFlbDcxMEBnbWFpbC5jb20iLCJyb2xlIjoiYWRtaW4iLCJuYW1hX2xlbmdrYXAiOiJNaWNoYWVsIEFyaXlhbnRvIiwidHYiOjcxLCJpYXQiOjE3OTY2MTM2NDEsImV4cCI6MTc5NjY0MjQ0MX0._jgCWlpzG07Fte7NTl0xWY8voiJ_1REM1O-NohATPWU"); localStorage.setItem('user', "{\"id\":2,\"nama_lengkap\":\"Michael Ariyanto\",\"email\":\"michaelraphael710@gmail.com\",\"role\":\"admin\"}");
+const f = document.getElementById('f'); f.src = "C:/Program Files/Git/kendaraan";
+const want = "-";
+const tryClick = () => { if (want === '-') return; const b = [...(f.contentDocument?.querySelectorAll('button') || [])].find((x) => x.textContent.trim().endsWith(want)); if (b) b.click(); else setTimeout(tryClick, 300); };
+setTimeout(tryClick, 2500);
+</script></body></html>

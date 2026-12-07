@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 LOGO = os.path.join(ROOT, "frontend", "public", "logo-kemnaker.png")
 
-TANGGAL = "23 November 2026"
+TANGGAL = "7 Desember 2026"
 SISTEM = "Sistem Layanan Biro Umum & Rumah Tangga"
 
 PW, PH = A4
@@ -526,7 +526,7 @@ def d_erd(g):
     g.entity(62, 262.2, 142, "kendaraan", [
         "PK id, plate (unik)", "nama_barang, merk, tipe, jenis", "masa_berlaku_stnk, waktu_pajak",
         "photos, bpkb_*, stnk_*", "FK created_by, updated_by"], "#0d9488")
-    g.entity(62, 354.2, 142, "kendaraan_service", ["FK kendaraan_id (cascade)"], "#0d9488")
+    g.entity(62, 354.2, 142, "kendaraan_service / _pinjam", ["FK kendaraan_id (cascade)"], "#0d9488")
     g.entity(239, 282.2, 118, "maintenance_mode", [
         "PK id, menu_key (unik)", "is_active, message", "FK updated_by"], "#e11d48")
     g.entity(394, 262.2, 138, "ruang_rapat", [
@@ -888,6 +888,8 @@ def isi_aplikasi():
             ["Kendaraan: lihat detail", "-", "Ya", "Ya", "-", "Ya", "Ya"],
             ["Kendaraan: tambah", "-", "-", "-", "-", "Ya", "Ya"],
             ["Kendaraan: ubah, hapus, foto, dokumen, service", "-", "-", "-", "-", "Ya", "Ya"],
+            ["Kendaraan: pinjam & unduh PDF formulir", "-", "Ya", "Ya", "-", "Ya", "Ya"],
+            ["Kendaraan: ubah, kembalikan, hapus peminjaman", "-", "Buatan sendiri", "Buatan sendiri", "-", "Semua", "Semua"],
             ["Ruang Rapat: lihat jadwal & booking baru", "-", "Ya", "Ya", "Ya", "Ya", "Ya"],
             ["Ruang Rapat: edit, surat/status, cancel booking", "-", "Buatan sendiri", "Buatan sendiri", "Buatan sendiri", "Semua", "Semua"],
             ["Foto & Fasilitas Ruang: tambah & ubah ruangan, foto, fasilitas", "-", "-", "-", "Biro sendiri", "Semua", "Semua"],
@@ -1049,7 +1051,7 @@ def isi_aplikasi():
             "Alur 3 tahap: (1) Analisa & HPS, (2) Invoice & Pembayaran - metode GUP (1-20), TUP (1-10) atau "
             "LS + tanggal, asal anggaran RM/PNBP, (3) Dokumentasi/BAST.",
             "Simpan Draf, Lanjut ke Tahap, Selesaikan (tanggal selesai otomatis).",
-            "Filter per kolom, export Excel berdasarkan filter & rentang tanggal; pesan error + tombol Coba "
+            "Filter per kolom, export Excel (.xlsx, Webix: nilai invoice berupa angka Rupiah, tanggal berupa tanggal) berdasarkan filter & rentang tanggal; pesan error + tombol Coba "
             "lagi bila data gagal dimuat."),
         h2("3.5 Kendaraan"),
         *bullets(
@@ -1063,7 +1065,17 @@ def isi_aplikasi():
             "Status Tersedia / Digunakan / Servis; riwayat service per tanggal (satu catatan per tanggal) "
             "dengan invoice PDF.",
             "Pencarian dan filter pill: merek, status, tahun perolehan; tab Roda 2/4/6.",
-            "Kartu ringkasan per tab (Total, Tersedia, Digunakan, Servis); kartu status sekaligus filter cepat."),
+            "Kartu ringkasan per tab (Total, Tersedia, Digunakan, Servis); kartu status sekaligus filter cepat.",
+            "**Pinjam kendaraan** (tombol *Pinjam* di kolom Aksi, semua pegawai): form mengikuti formulir kertas "
+            "*format pinjam mobil* - Merk/Type Mobil & Nomor TNKB (otomatis), Keperluan, Tanggal pemakaian pukul ... s.d ..., "
+            "Peminjam & Pemakai Kendaraan Dinas. **Pengembalian** lewat tombol *Kembalikan* (di riwayat peminjaman, dan di kolom Aksi tabel "
+            "selama ada peminjaman yang belum dikembalikan): kondisi + tanggal & pukul dikembalikan wajib, diterima opsional; tombol "
+            "*Simpan & Export PDF* langsung mengunduh formulirnya. Kolom Status menampilkan keterangan *Dipinjam* (tanggal, jam, peminjam); "
+            "kolom Aksi (Detail, Pinjam, Kembalikan) menempel di kanan saat tabel digulir. Satu kendaraan tidak bisa dipinjam pada jam yang beririsan di tanggal yang sama "
+            "(409, dicek dengan kunci per kendaraan); kendaraan berstatus Servis tidak bisa dipinjam. Ubah/hapus hanya pembuatnya "
+            "atau Admin/Kabag (403). Tabel `kendaraan_pinjam` (migration 0044); setiap pinjam/ubah/hapus tercatat di Riwayat.",
+            "**Export PDF** (satu file berisi peminjaman + pengembalian; bagian yang belum diisi tercetak kosong) dibuat di browser (jsPDF, `frontend/src/utils/pdfPinjamKendaraan.js`) dengan tata letak "
+            "sama dengan formulir kertas; ruang di atas \"( nama )\" dikosongkan untuk tanda tangan basah (tanda tangan digital menyusul)."),
         h2("3.6 Ruang Rapat"),
         *bullets(
             "Daftar ruangan diambil dari database (tabel `ruang_profil`, dikelola Admin/Kabag di menu Foto & Fasilitas Ruang), "
@@ -1107,7 +1119,7 @@ def isi_aplikasi():
             "Status surat **otomatis**: ada file surat = Diterima (hijau), tidak ada = Belum Ada Surat (merah); "
             "unggah/hapus surat, nomor surat, export Excel, "
             "\"Terakhir diedit oleh\", pembaruan real-time (SSE).",
-            "Export Excel per hari (booking multi-hari dipecah satu baris per tanggal) dengan kolom Tanggal, "
+            "Export Excel (.xlsx, Webix) per hari (booking multi-hari dipecah satu baris per tanggal) dengan kolom Tanggal, "
             "Ruang Rapat, Nama Rapat, PIC, Nomor Surat.",
             "**Export Surat (ZIP)** dengan rentang tanggal yang sama: semua file surat booking aktif diunduh "
             "dalam satu ZIP (+ daftar_surat.csv); nomor surat yang sama cukup satu file "
@@ -1196,7 +1208,7 @@ def isi_aplikasi():
             "termasuk nama lamanya bila pernah ganti nama.",
             "Tampilan garis waktu per hari; filter modul, jenis aksi, pelaku, rentang tanggal, dan pencarian (kode, nama data, "
             "nomor polisi, nama pelaku); tombol *Riwayat data ini* menampilkan seluruh riwayat satu data. Filter tersimpan di URL. "
-            "Kartu ringkasan: aktivitas hari ini, 7 hari, hapus & batal 30 hari. **Unduh CSV** (maks. 20.000 baris) sesuai filter. Real-time (SSE).",
+            "Kartu ringkasan: aktivitas hari ini, 7 hari, hapus & batal 30 hari. **Unduh Excel** (.xlsx, maks. 20.000 baris) sesuai filter. Real-time (SSE).",
             "Tabel `riwayat_aktivitas` (migration 0037) hanya bisa ditambah: trigger database menolak UPDATE/DELETE, termasuk "
             "oleh admin. Nama, role, & email pelaku serta label data disimpan sebagai salinan saat kejadian. Pencatatan "
             "lewat `backend/src/audit.js`; gagal mencatat tidak menggagalkan aksi pengguna. Riwayat baru tercatat sejak fitur dipasang."),
@@ -1231,11 +1243,11 @@ def isi_aplikasi():
             ["/dashboard", "Dashboard", "Pegawai*", "KPI, status ruang, aktivitas"],
             ["/pemeliharaan", "Pemeliharaan", "Pegawai*", "Daftar, tahapan, export"],
             ["/pengadaan", "Pengadaan", "Pegawai*", "Daftar, tahapan, export"],
-            ["/kendaraan", "Kendaraan", "Pegawai*", "Aset, foto, dokumen, service"],
+            ["/kendaraan", "Kendaraan", "Pegawai*", "Aset, foto, dokumen, service, peminjaman + PDF"],
             ["/ruang-rapat", "Jadwal Ruang Rapat", "Login", "Kalender, booking, surat, export"],
             ["/profile", "Profil", "Login", "Data pengguna yang sedang masuk"],
             ["/akun", "Akun & Akses", "Admin", "Manajemen akun"],
-            ["/riwayat", "Riwayat Aktivitas", "Admin/Kabag", "Audit trail semua modul: filter, riwayat per data, unduh CSV"],
+            ["/riwayat", "Riwayat Aktivitas", "Admin/Kabag", "Audit trail semua modul: filter, riwayat per data, unduh Excel"],
             ["/settings", "Settings", "Admin", "Mode Maintenance per menu"],
             ["/foto-ruang", "Foto & Fasilitas Ruang", "Admin, Peng. Ruang", "Daftar ruang rapat per bagian, lokasi/lantai, foto slideshow & fasilitas"],
         ]),
@@ -1288,6 +1300,8 @@ def isi_aplikasi():
              "Data aset & riwayat service"],
             ["", "POST /, PUT /:id, DELETE /:id, POST/PUT/DELETE services", "PIC/Kabag/Admin",
              "Kelola aset, dokumen, service"],
+            ["", "GET /:id/pinjam, POST /:id/pinjam; PUT/DELETE /:id/pinjam/:pinjamId; PUT /:id/pinjam/:pinjamId/kembali", "Pegawai; ubah/kembalikan/hapus: pembuat atau Admin/Kabag",
+             "Peminjaman kendaraan (formulir pinjam mobil)"],
             ["Ruang Rapat", "GET /public-schedule, GET /stream (SSE)", "Publik", "Jadwal publik & sinyal real-time"],
             ["", "GET / , GET /:id, POST /, PUT /:id, DELETE /:id", "Login", "Kelola booking"],
             ["", "GET /:id/group-dates; POST /:id/cancel-dates", "Login", "Tanggal satu pengajuan; batalkan tanggal tertentu"],
@@ -1309,7 +1323,7 @@ def isi_aplikasi():
             ["Users", "GET /, GET /reset-requests/count, PUT /:id/status, PUT /:id/role, POST /:id/reset-link", "Admin/Kabag",
              "Akun & Akses"],
             ["Riwayat", "GET /riwayat, /riwayat/ringkasan, /riwayat/aktor, /riwayat/export", "Admin/Kabag",
-             "Riwayat aktivitas (baca saja), ringkasan, daftar pelaku, unduh CSV"],
+             "Riwayat aktivitas (baca saja), ringkasan, daftar pelaku, data export (format=json untuk Excel, default CSV)"],
             ["Health", "GET /health", "Publik", "Cek backend hidup"],
         ]),
         note("Kode respons umum: 200/201 berhasil, 400 input tidak valid (dengan pesan jelas), 401 belum/sesi "
@@ -1333,6 +1347,9 @@ def isi_aplikasi():
             ["kendaraan", "Aset kendaraan", "plate unik; foto JSON; dokumen BPKB/STNK"],
             ["kendaraan_service", "Riwayat service",
              "unik (kendaraan_id, tanggal_service); ikut terhapus bersama kendaraan"],
+            ["kendaraan_pinjam", "Peminjaman kendaraan",
+             "keperluan, tanggal_pakai, jam_mulai..jam_selesai (CHECK jam_selesai > jam_mulai), nama_peminjam/pemakai, kondisi, "
+             "tanggal & jam kembali/terima (opsional); index (kendaraan_id, tanggal_pakai); ikut terhapus bersama kendaraan"],
             ["ruang_rapat", "Booking ruang rapat",
              "booking_date..end_date (CHECK end_date >= booking_date); end_time > start_time; batal = "
              "cancelled_at terisi + cancel_reason (tidak dihapus); guest_id terisi bila diajukan tamu; cancelled_by_guest_id bila dibatalkan tamu"],
@@ -1361,7 +1378,8 @@ def isi_aplikasi():
              "nama file dokumentasi final maks. 255 karakter."],
             ["Kendaraan", "Nama barang dari daftar BMN; jenis Roda 2/4/6; No Polisi unik (dicek sebelum foto/dokumen disimpan); "
              "saat edit, kendaraan dicek masih ada sebelum foto/dokumen disimpan; tanggal tahun 1950-2100, masa berlaku STNK & waktu pajak tidak sebelum tanggal perolehan; tanggal service tidak melebihi hari ini "
-             "dan tidak ganda per tanggal; maks. 6 foto. Di modal Detail: mengosongkan tanggal & keluar dari status Servis tanpa "
+             "dan tidak ganda per tanggal; maks. 6 foto. Peminjaman: keperluan & nama peminjam wajib, jam selesai > jam mulai, tidak bentrok "
+             "jam di tanggal yang sama, tanggal dikembalikan/diterima tidak sebelum tanggal pemakaian & tidak melebihi hari ini. Di modal Detail: mengosongkan tanggal & keluar dari status Servis tanpa "
              "riwayat service minta konfirmasi."],
             ["Ruang Rapat", "Jam selesai > jam mulai; rentang maks. 90 hari; tidak boleh beririsan tanggal+jam "
              "di ruangan yang sama; Nama & No. HP PIC serta nota dinas PDF wajib (kecuali Admin/Kabag), nama PIC harus berisi huruf (\"-\" saja ditolak); No. HP PIC format 08... / +628... (sama dengan Daftar Akun; nilai lama seperti \"-\" tetap diterima selama tidak diubah); nomor surat maks. 100 karakter; nama file surat maks. 255 "
@@ -1521,6 +1539,8 @@ def isi_infra():
             ["", "React Router DOM", "6.24 (routing SPA)"],
             ["", "Axios", "1.7 (HTTP client, interceptor token & 401)"],
             ["", "Vite + @vitejs/plugin-react", "8.3 (dev server :5173, build ke dist/)"],
+            ["", "jsPDF", "4.2 (PDF formulir peminjaman kendaraan, dibuat di browser)"],
+            ["", "Webix (GPLv3)", "11.4 (tabel Akun & export Excel .xlsx; mode CSP-aman, SheetJS lokal di /webix/extras)"],
             ["", "Tailwind CSS 3 (dibundel saat build) + app-theme.css; font dibundel lokal: Inter variabel (isi), Plus Jakarta Sans (judul), JetBrains Mono (jam)", "Styling & animasi, tanpa CDN"],
             ["Backend", "Node.js", "22 LTS"],
             ["", "Express", "4.19 (REST API, port 4000)"],
@@ -1664,8 +1684,12 @@ def isi_infra():
              "bersarang lebih dari 8 level."],
             ["Berkas", "Whitelist MIME + pemeriksaan magic number (foto kendaraan & ruangan hanya JPG/PNG/WEBP); "
              "nama berkas disanitasi; folder uploads tidak dipublikasikan; pratinjau lewat Blob URL."],
-            ["Export CSV/Excel", "Sel yang diawali = + - @ diberi awalan ' (backend/src/csv.js, frontend utils/excelCell.js) "
-             "supaya isi dari pengguna/tamu (mis. agenda \"=HYPERLINK(...)\") tidak dijalankan Excel sebagai rumus."],
+            ["Export CSV/Excel", "Export Excel (.xlsx) dibuat di browser lewat webix.toExcel (frontend utils/exportExcel.js): "
+             "kolom teks ditulis sebagai sel teks, jadi isi dari pengguna/tamu (mis. agenda \"=HYPERLINK(...)\") tidak "
+             "pernah dijalankan sebagai rumus dan nomor berawalan 0 tidak berubah. CSV di server (daftar isi ZIP surat) "
+             "memberi awalan ' pada sel yang diawali = + - @ (backend/src/csv.js). Webix dimuat dalam mode CSP-aman "
+             "(webix_strict, tanpa eval) dan library SheetJS-nya disajikan dari domain sendiri (/webix/extras), "
+             "sehingga CSP script-src 'self' tetap berlaku."],
             ["Jaringan backend", "Bila TRUST_PROXY=true, backend hanya mendengarkan 127.0.0.1 (HOST bisa diubah), sehingga "
              "header X-Forwarded-For tidak bisa dipalsukan dari luar untuk lolos dari rate limit login."],
             ["Maintenance", "Menu dapat dikunci (HTTP 503) tanpa mematikan server."],

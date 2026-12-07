@@ -452,3 +452,60 @@ html[data-theme='dark'] aside .bg-white {
 html[data-theme='dark'] .cell-add:hover {
   color: var(--gelap-aksen) !important;
 }
+
+/* ---- Kendaraan: kolom Aksi & modal Peminjaman ----------------------------- */
+html[data-theme='dark'] .aksi-sticky {
+  background: var(--gelap-kartu);
+  box-shadow: inset 1px 0 0 var(--garis), -8px 0 12px -10px rgba(0, 0, 0, 0.7);
+}
+html[data-theme='dark'] thead .aksi-sticky {
+  background: var(--gelap-kartu-2);
+}
+html[data-theme='dark'] tr:hover > .aksi-sticky {
+  background: var(--gelap-hover);
+}
+html[data-theme='dark'] .aksi-btn--detail {
+  background: var(--dinas-soft);
+  color: var(--gelap-aksen);
+  border-color: rgba(156, 189, 230, 0.25);
+}
+html[data-theme='dark'] .aksi-btn--detail:hover {
+  background: rgba(143, 179, 224, 0.24);
+}
+html[data-theme='dark'] .aksi-btn--pinjam,
+html[data-theme='dark'] .pinjam-aksi--pdf,
+html[data-theme='dark'] .pinjam-status.is-kembali {
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+  border-color: rgba(110, 231, 183, 0.3);
+}
+html[data-theme='dark'] .aksi-btn--kembali,
+html[data-theme='dark'] .pinjam-status.is-dipinjam {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+  border-color: rgba(252, 211, 77, 0.3);
+}
+html[data-theme='dark'] .pinjam-info {
+  color: #fcd34d;
+}
+html[data-theme='dark'] .pinjam-aksi,
+html[data-theme='dark'] .pinjam-chip {
+  background: var(--gelap-input);
+  border-color: var(--garis);
+  color: var(--teks);
+}
+html[data-theme='dark'] .pinjam-aksi:hover,
+html[data-theme='dark'] .pinjam-chip:hover {
+  background: var(--gelap-hover);
+}
+html[data-theme='dark'] .pinjam-aksi--kembali,
+html[data-theme='dark'] .pinjam-chip.is-aktif {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+html[data-theme='dark'] .pinjam-aksi--hapus {
+  color: #fca5a5;
+  border-color: rgba(252, 165, 165, 0.3);
+}
+

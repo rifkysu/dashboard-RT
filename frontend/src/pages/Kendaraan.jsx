@@ -10,6 +10,7 @@ import SlideTransition from '../components/SlideTransition';
 import useLive from '../hooks/useLive';
 import MenuStats from '../components/MenuStats';
 import DateInput from '../components/ui/date-input';
+import PinjamKendaraan from '../components/PinjamKendaraan';
 
 const JENIS_OPTIONS = ['Roda 2', 'Roda 4', 'Roda 6'];
 const NAMA_BARANG_OPTIONS = [
@@ -112,7 +113,7 @@ const todayLocal = () => {
 };
 
 export default function Kendaraan() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
   const { alert, toast } = useFeedback();
   // Tambah/ubah/hapus/service hanya Admin/Kabag; karyawan & PIC hanya bisa melihat data dan detail.
   const canAdd = isAdmin;
@@ -133,6 +134,10 @@ export default function Kendaraan() {
   const [saving, setSaving] = useState(false);
   const [busyDoc, setBusyDoc] = useState(null);
   const [openingId, setOpeningId] = useState(null);
+  // Modal Peminjaman: { id, kembalikanId? } -- semua pegawai boleh meminjam; kembalikanId = langsung
+  // buka form pengembalian (tombol Kembalikan di tabel, hanya pembuat peminjaman / Admin/Kabag).
+  const [pinjam, setPinjam] = useState(null);
+  const bolehKembalikan = (p) => Boolean(p) && (isAdmin || p.created_by === user?.id);
 
   // silent = muat ulang dari sinyal live: tanpa status "memuat" dan tanpa pesan error.
   async function load(silent = false) {
@@ -643,7 +648,7 @@ export default function Kendaraan() {
                   ].map((h) => (
                     <th
                       key={h}
-                      className="text-left px-4 py-3 font-medium uppercase text-slate-600 whitespace-nowrap"
+                      className={`px-4 py-3 font-medium uppercase text-slate-600 whitespace-nowrap ${h === 'Aksi' ? 'aksi-sticky text-center' : 'text-left'}`}
                     >
                       {h}
                     </th>
@@ -707,6 +712,20 @@ export default function Kendaraan() {
                         >
                           {x.status}
                         </span>
+                        {x.pinjam_aktif && (
+                          <div
+                            className="pinjam-info"
+                            title={`Dipinjam ${x.pinjam_aktif.nama_peminjam}, belum dikembalikan`}
+                          >
+                            <span className="material-symbols-outlined">car_rental</span>
+                            <span>
+                              Dipinjam · {fmtDate(x.pinjam_aktif.tanggal_pakai)}
+                              <br />
+                              {x.pinjam_aktif.jam_mulai}–{x.pinjam_aktif.jam_selesai} ·{' '}
+                              {x.pinjam_aktif.nama_peminjam}
+                            </span>
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-2 whitespace-nowrap">
                         {x.status === 'Servis' ? (
@@ -737,18 +756,44 @@ export default function Kendaraan() {
                       <td className="px-4 whitespace-nowrap">{fmtDate(x.tanggal_perolehan)}</td>
                       <td className="px-4 whitespace-nowrap">{fmtDate(x.masa_berlaku_stnk)}</td>
                       <td className="px-4 whitespace-nowrap">{fmtDate(x.waktu_pajak)}</td>
-                      <td className="px-4">
-                        <button
-                          type="button"
-                          onClick={() => openDetail(x)}
-                          disabled={openingId !== null}
-                          className="detail-btn disabled:opacity-60"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">
-                            {openingId === x.id ? 'progress_activity' : 'visibility'}
-                          </span>
-                          {openingId === x.id ? 'Memuat...' : 'Detail'}
-                        </button>
+                      <td className="aksi-sticky px-3">
+                        <div className="aksi-group">
+                          <button
+                            type="button"
+                            onClick={() => openDetail(x)}
+                            disabled={openingId !== null}
+                            className="aksi-btn aksi-btn--detail"
+                          >
+                            <span className="material-symbols-outlined">
+                              {openingId === x.id ? 'progress_activity' : 'visibility'}
+                            </span>
+                            {openingId === x.id ? 'Memuat...' : 'Detail'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPinjam({ id: x.id })}
+                            className="aksi-btn aksi-btn--pinjam"
+                            title={
+                              x.status === 'Servis'
+                                ? 'Kendaraan waktunya service; riwayat & PDF peminjaman tetap bisa dibuka'
+                                : 'Pinjam kendaraan ini / lihat riwayat peminjaman'
+                            }
+                          >
+                            <span className="material-symbols-outlined">car_rental</span>
+                            Pinjam
+                          </button>
+                          {bolehKembalikan(x.pinjam_aktif) && (
+                            <button
+                              type="button"
+                              onClick={() => setPinjam({ id: x.id, kembalikanId: x.pinjam_aktif.id })}
+                              className="aksi-btn aksi-btn--kembali"
+                              title={`Catat pengembalian peminjaman ${x.pinjam_aktif.nama_peminjam}`}
+                            >
+                              <span className="material-symbols-outlined">assignment_return</span>
+                              Kembalikan
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -788,6 +833,13 @@ export default function Kendaraan() {
           onUpdateFields={(payload, msg) => updateFields(detail.id, payload, msg)}
           onPreparePhoto={preparePhoto}
           onServicesChanged={(services) => applyServiceSummary(detail.id, services)}
+        />
+      )}
+      {pinjam && data.some((v) => v.id === pinjam.id) && (
+        <PinjamKendaraan
+          vehicle={data.find((v) => v.id === pinjam.id)}
+          kembalikanId={pinjam.kembalikanId}
+          onClose={() => setPinjam(null)}
         />
       )}
       <DocumentViewer

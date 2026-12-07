@@ -2,7 +2,7 @@ const express = require('express');
 const prisma = require('../prisma');
 const { saveDataUrl, hideFilePaths } = require('../fileStorage');
 const { isGenuineDocumentDataUrl, maxDataUrlLength } = require('../fileSignature');
-const { requireAuth, requireRole, ADMIN_ROLES, STAFF_ROLES } = require('../middleware/auth');
+const { requireAuth, requireRole, isAdminRole, ADMIN_ROLES, STAFF_ROLES } = require('../middleware/auth');
 const { requireNotInMaintenance } = require('../middleware/maintenance');
 const logger = require('../logger');
 const { cacheGet } = require('../responseCache');
@@ -97,6 +97,20 @@ const WITH_SERVICE_SUMMARY = {
     take: 1,
   },
   _count: { select: { services: true } },
+  // Peminjaman yang belum dikembalikan (paling awal dulu) -> badge "Dipinjam" & tombol Kembalikan di tabel.
+  pinjam: {
+    where: { tanggal_kembali: null },
+    select: {
+      id: true,
+      tanggal_pakai: true,
+      jam_mulai: true,
+      jam_selesai: true,
+      nama_peminjam: true,
+      created_by: true,
+    },
+    orderBy: [{ tanggal_pakai: 'asc' }, { jam_mulai: 'asc' }, { id: 'asc' }],
+    take: 1,
+  },
   createdBy: { select: { nama_lengkap: true } },
   updatedBy: { select: { nama_lengkap: true } },
 };
@@ -105,8 +119,9 @@ const WITH_SERVICE_SUMMARY = {
 // supaya galeri foto kendaraan bisa langsung ditampilkan tanpa request tambahan.
 const serialize = (row) => {
   if (!row) return row;
-  const { services, _count, createdBy, updatedBy, ...rest } = row;
+  const { services, _count, createdBy, updatedBy, pinjam, ...rest } = row;
   const last = services?.[0];
+  const aktif = pinjam?.[0];
   return hideFilePaths({
     ...rest,
     tanggal_perolehan: dateOnly(row.tanggal_perolehan),
@@ -116,6 +131,14 @@ const serialize = (row) => {
     photo_file_paths: undefined,
     service_count: _count?.services ?? 0,
     last_service: last ? { id: last.id, tanggal_service: dateOnly(last.tanggal_service) } : null,
+    pinjam_aktif: aktif
+      ? {
+          ...aktif,
+          tanggal_pakai: dateOnly(aktif.tanggal_pakai),
+          jam_mulai: timeOnly(aktif.jam_mulai),
+          jam_selesai: timeOnly(aktif.jam_selesai),
+        }
+      : null,
     created_by_name: createdBy?.nama_lengkap || null,
     updated_by_name: updatedBy?.nama_lengkap || null,
   });
@@ -687,6 +710,282 @@ router.delete('/:id/services/:serviceId', requireRole(ADMIN_ROLES), async (req, 
   } catch (err) {
     logger.error('DELETE riwayat service gagal', { error: err });
     res.status(500).json({ message: 'Gagal menghapus riwayat service.' });
+  }
+});
+
+// ===================== Peminjaman kendaraan =====================
+// Isi mengikuti formulir kertas "format pinjam mobil": keperluan, tanggal & jam pemakaian, peminjam &
+// pemakai, lalu bagian pengembalian (kondisi, dikembalikan, diterima) yang boleh diisi belakangan.
+// Semua pegawai (STAFF_ROLES) boleh meminjam; ubah/hapus hanya pembuatnya atau Admin/Kabag.
+// PDF formulir dibuat di browser (frontend utils/pdfPinjamKendaraan.js), server cukup menyimpan datanya.
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const toTime = (v) => (v ? new Date(`1970-01-01T${v}:00Z`) : null);
+const timeOnly = (v) => (v == null ? null : v.toISOString().slice(11, 16));
+const MAX_PINJAM_LIST = 200;
+const PINJAM_RESPONSE = {
+  include: { createdBy: { select: { nama_lengkap: true } }, updatedBy: { select: { nama_lengkap: true } } },
+};
+const serializePinjam = (r) => ({
+  ...r,
+  tanggal_pakai: dateOnly(r.tanggal_pakai),
+  jam_mulai: timeOnly(r.jam_mulai),
+  jam_selesai: timeOnly(r.jam_selesai),
+  tanggal_kembali: dateOnly(r.tanggal_kembali),
+  jam_kembali: timeOnly(r.jam_kembali),
+  tanggal_terima: dateOnly(r.tanggal_terima),
+  jam_terima: timeOnly(r.jam_terima),
+});
+const fmtTgl = (v) => `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}`;
+const optText = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+// Body -> { data } siap simpan, atau { error }.
+function pinjamPayload(b) {
+  if (!text(b.keperluan, 500, true)) return { error: 'Keperluan wajib diisi (maksimal 500 karakter).' };
+  if (!realDate(b.tanggal_pakai)) return { error: 'Tanggal pemakaian wajib diisi dengan tanggal yang valid.' };
+  if (typeof b.jam_mulai !== 'string' || !TIME_RE.test(b.jam_mulai))
+    return { error: 'Jam mulai pemakaian wajib diisi (format JJ:MM).' };
+  if (typeof b.jam_selesai !== 'string' || !TIME_RE.test(b.jam_selesai))
+    return { error: 'Jam selesai pemakaian wajib diisi (format JJ:MM).' };
+  if (b.jam_selesai <= b.jam_mulai) return { error: 'Jam selesai harus setelah jam mulai.' };
+  if (!text(b.nama_peminjam, 150, true)) return { error: 'Nama peminjam wajib diisi (maksimal 150 karakter).' };
+  if (!text(b.nama_pemakai, 150)) return { error: 'Nama pemakai maksimal 150 karakter.' };
+  if (!text(b.kondisi, 255)) return { error: 'Kondisi kendaraan maksimal 255 karakter.' };
+  const today = todayJakarta();
+  for (const [tgl, jam, label] of [
+    ['tanggal_kembali', 'jam_kembali', 'dikembalikan'],
+    ['tanggal_terima', 'jam_terima', 'diterima'],
+  ]) {
+    const t = b[tgl] || null;
+    const j = b[jam] || null;
+    if (t != null && !realDate(t)) return { error: `Tanggal ${label} tidak valid.` };
+    if (j != null && (typeof j !== 'string' || !TIME_RE.test(j))) return { error: `Jam ${label} tidak valid.` };
+    if (j && !t) return { error: `Isi tanggal ${label} bila jamnya diisi.` };
+    if (t && t < b.tanggal_pakai)
+      return { error: `Tanggal ${label} tidak boleh sebelum tanggal pemakaian.` };
+    if (t && t > today) return { error: `Tanggal ${label} tidak boleh melebihi hari ini.` };
+    if (t && j && t === b.tanggal_pakai && j < b.jam_mulai)
+      return { error: `Jam ${label} tidak boleh sebelum jam mulai pemakaian.` };
+  }
+  return {
+    data: {
+      keperluan: b.keperluan.trim(),
+      tanggal_pakai: toDate(b.tanggal_pakai),
+      jam_mulai: toTime(b.jam_mulai),
+      jam_selesai: toTime(b.jam_selesai),
+      nama_peminjam: b.nama_peminjam.trim(),
+      nama_pemakai: optText(b.nama_pemakai),
+      kondisi: optText(b.kondisi),
+      tanggal_kembali: toDate(b.tanggal_kembali || null),
+      jam_kembali: toTime(b.jam_kembali || null),
+      tanggal_terima: toDate(b.tanggal_terima || null),
+      jam_terima: toTime(b.jam_terima || null),
+    },
+  };
+}
+
+class PinjamError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+// Satu kendaraan tidak bisa dipinjam dua kali pada jam yang beririsan di tanggal yang sama. Dicek di dalam
+// transaksi dengan kunci per kendaraan, supaya dua pengajuan bersamaan tidak lolos berbarengan.
+async function cekBentrokPinjam(tx, kendaraanId, data, excludeId) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'kendaraan_pinjam:' + kendaraanId}))`;
+  const c = await tx.kendaraanPinjam.findFirst({
+    where: {
+      kendaraan_id: kendaraanId,
+      tanggal_pakai: data.tanggal_pakai,
+      jam_mulai: { lt: data.jam_selesai },
+      jam_selesai: { gt: data.jam_mulai },
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+    },
+    select: { nama_peminjam: true, tanggal_pakai: true, jam_mulai: true, jam_selesai: true },
+  });
+  if (c)
+    throw new PinjamError(
+      409,
+      `Kendaraan sudah dipinjam ${c.nama_peminjam} pada ${fmtTgl(dateOnly(c.tanggal_pakai))} pukul ` +
+        `${timeOnly(c.jam_mulai)}–${timeOnly(c.jam_selesai)}.`,
+    );
+}
+const bolehKelola = (req, row) => isAdminRole(req.user.role) || row.created_by === req.user.id;
+const VEHICLE_REF = { id: true, plate: true, merk: true, tipe: true, nama_barang: true, status: true };
+
+router.get('/:id/pinjam', async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ message: 'ID kendaraan tidak valid.' });
+    const vehicle = await prisma.kendaraan.findUnique({ where: { id }, select: { id: true } });
+    if (!vehicle) return res.status(404).json({ message: 'Kendaraan tidak ditemukan.' });
+    const rows = await prisma.kendaraanPinjam.findMany({
+      where: { kendaraan_id: id },
+      ...PINJAM_RESPONSE,
+      orderBy: [{ tanggal_pakai: 'desc' }, { jam_mulai: 'desc' }, { id: 'desc' }],
+      take: MAX_PINJAM_LIST,
+    });
+    res.json({ data: rows.map(serializePinjam) });
+  } catch (err) {
+    logger.error('GET peminjaman kendaraan gagal', { error: err });
+    res.status(500).json({ message: 'Gagal mengambil riwayat peminjaman.' });
+  }
+});
+
+router.post('/:id/pinjam', async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ message: 'ID kendaraan tidak valid.' });
+    const { data, error } = pinjamPayload(req.body || {});
+    if (error) return res.status(400).json({ message: error });
+    const vehicle = await prisma.kendaraan.findUnique({ where: { id }, select: VEHICLE_REF });
+    if (!vehicle) return res.status(404).json({ message: 'Kendaraan tidak ditemukan.' });
+    if (vehicle.status === 'Servis')
+      return res
+        .status(409)
+        .json({ message: 'Kendaraan sedang waktunya service, tidak bisa dipinjam dulu.' });
+    const row = await prisma.$transaction(async (tx) => {
+      await cekBentrokPinjam(tx, id, data);
+      return tx.kendaraanPinjam.create({
+        data: { ...data, kendaraan_id: id, created_by: req.user.id, updated_by: req.user.id },
+        ...PINJAM_RESPONSE,
+      });
+    });
+    await catat(req, {
+      modul: 'kendaraan',
+      aksi: 'pinjam-tambah',
+      ref: refKendaraan(vehicle),
+      perubahan: ringkas('kendaraan-pinjam', row),
+    });
+    res.status(201).json({ data: serializePinjam(row) });
+  } catch (err) {
+    if (err instanceof PinjamError) return res.status(err.status).json({ message: err.message });
+    if (err.code === 'P2003') return res.status(404).json({ message: 'Kendaraan tidak ditemukan.' });
+    logger.error('POST peminjaman kendaraan gagal', { error: err });
+    res.status(500).json({ message: 'Gagal menyimpan peminjaman kendaraan.' });
+  }
+});
+
+router.put('/:id/pinjam/:pinjamId', async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    const pinjamId = parseId(req.params.pinjamId);
+    if (!id || !pinjamId) return res.status(400).json({ message: 'ID tidak valid.' });
+    const { data, error } = pinjamPayload(req.body || {});
+    if (error) return res.status(400).json({ message: error });
+    const sebelum = await prisma.kendaraanPinjam.findFirst({
+      where: { id: pinjamId, kendaraan_id: id },
+      include: { kendaraan: { select: VEHICLE_REF } },
+    });
+    if (!sebelum) return res.status(404).json({ message: 'Data peminjaman tidak ditemukan.' });
+    if (!bolehKelola(req, sebelum))
+      return res
+        .status(403)
+        .json({ message: 'Hanya pembuat peminjaman atau Admin/Kabag yang bisa mengubahnya.' });
+    const row = await prisma.$transaction(async (tx) => {
+      await cekBentrokPinjam(tx, id, data, pinjamId);
+      return tx.kendaraanPinjam.update({
+        where: { id: pinjamId },
+        data: { ...data, updated_by: req.user.id },
+        ...PINJAM_RESPONSE,
+      });
+    });
+    await catat(req, {
+      modul: 'kendaraan',
+      aksi: 'pinjam-ubah',
+      ref: refKendaraan(sebelum.kendaraan),
+      bandingkanDengan: { modul: 'kendaraan-pinjam', sebelum, sesudah: row },
+    });
+    res.json({ data: serializePinjam(row) });
+  } catch (err) {
+    if (err instanceof PinjamError) return res.status(err.status).json({ message: err.message });
+    if (err.code === 'P2025')
+      return res.status(404).json({ message: 'Data peminjaman tidak ditemukan.' });
+    logger.error('PUT peminjaman kendaraan gagal', { error: err });
+    res.status(500).json({ message: 'Gagal menyimpan peminjaman kendaraan.' });
+  }
+});
+
+// Pengembalian: hanya bagian bawah formulir (kondisi, dikembalikan, diterima). Kondisi & tanggal/jam
+// dikembalikan wajib; diterima boleh menyusul. Data peminjaman lain tidak disentuh.
+const KOLOM_KEMBALI = ['kondisi', 'tanggal_kembali', 'jam_kembali', 'tanggal_terima', 'jam_terima'];
+router.put('/:id/pinjam/:pinjamId/kembali', async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    const pinjamId = parseId(req.params.pinjamId);
+    if (!id || !pinjamId) return res.status(400).json({ message: 'ID tidak valid.' });
+    const b = req.body || {};
+    if (!text(b.kondisi, 255, true))
+      return res.status(400).json({ message: 'Kondisi kendaraan saat kembali wajib diisi (maksimal 255 karakter).' });
+    if (!b.tanggal_kembali || !b.jam_kembali)
+      return res.status(400).json({ message: 'Tanggal dan pukul dikembalikan wajib diisi.' });
+    const sebelum = await prisma.kendaraanPinjam.findFirst({
+      where: { id: pinjamId, kendaraan_id: id },
+      include: { kendaraan: { select: VEHICLE_REF } },
+    });
+    if (!sebelum) return res.status(404).json({ message: 'Data peminjaman tidak ditemukan.' });
+    if (!bolehKelola(req, sebelum))
+      return res
+        .status(403)
+        .json({ message: 'Hanya pembuat peminjaman atau Admin/Kabag yang bisa mencatat pengembalian.' });
+    // Validasi memakai aturan yang sama dengan form lengkap (urutan tanggal/jam terhadap pemakaian).
+    const lama = serializePinjam(sebelum);
+    const gabung = { ...lama };
+    for (const k of KOLOM_KEMBALI) gabung[k] = b[k] ?? null;
+    const { data, error } = pinjamPayload(gabung);
+    if (error) return res.status(400).json({ message: error });
+    const row = await prisma.kendaraanPinjam.update({
+      where: { id: pinjamId },
+      data: {
+        ...Object.fromEntries(KOLOM_KEMBALI.map((k) => [k, data[k]])),
+        updated_by: req.user.id,
+      },
+      ...PINJAM_RESPONSE,
+    });
+    await catat(req, {
+      modul: 'kendaraan',
+      aksi: 'pinjam-kembali',
+      ref: refKendaraan(sebelum.kendaraan),
+      bandingkanDengan: { modul: 'kendaraan-pinjam', sebelum, sesudah: row },
+      keterangan: `Pengembalian peminjaman ${fmtTgl(lama.tanggal_pakai)} oleh ${sebelum.nama_peminjam}`,
+    });
+    res.json({ data: serializePinjam(row) });
+  } catch (err) {
+    if (err.code === 'P2025')
+      return res.status(404).json({ message: 'Data peminjaman tidak ditemukan.' });
+    logger.error('PUT pengembalian kendaraan gagal', { error: err });
+    res.status(500).json({ message: 'Gagal menyimpan pengembalian kendaraan.' });
+  }
+});
+
+router.delete('/:id/pinjam/:pinjamId', async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    const pinjamId = parseId(req.params.pinjamId);
+    if (!id || !pinjamId) return res.status(400).json({ message: 'ID tidak valid.' });
+    const sebelum = await prisma.kendaraanPinjam.findFirst({
+      where: { id: pinjamId, kendaraan_id: id },
+      include: { kendaraan: { select: VEHICLE_REF } },
+    });
+    if (!sebelum) return res.status(404).json({ message: 'Data peminjaman tidak ditemukan.' });
+    if (!bolehKelola(req, sebelum))
+      return res
+        .status(403)
+        .json({ message: 'Hanya pembuat peminjaman atau Admin/Kabag yang bisa menghapusnya.' });
+    const { count } = await prisma.kendaraanPinjam.deleteMany({
+      where: { id: pinjamId, kendaraan_id: id },
+    });
+    if (!count) return res.status(404).json({ message: 'Data peminjaman tidak ditemukan.' });
+    await catat(req, {
+      modul: 'kendaraan',
+      aksi: 'pinjam-hapus',
+      ref: refKendaraan(sebelum.kendaraan),
+      perubahan: ringkas('kendaraan-pinjam', sebelum, 'dari'),
+    });
+    res.json({ message: 'Data peminjaman berhasil dihapus.' });
+  } catch (err) {
+    logger.error('DELETE peminjaman kendaraan gagal', { error: err });
+    res.status(500).json({ message: 'Gagal menghapus data peminjaman.' });
   }
 });
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { excelCell } from '../utils/excelCell';
+import { exportExcel, tanggalExcel, angkaExcel } from '../utils/exportExcel';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import DocumentViewer from '../components/DocumentViewer';
@@ -473,7 +473,7 @@ export default function Pemeliharaan() {
   // Render bertahap: tabel tetap ringan walau datanya ribuan (lihat hooks/useIncrementalRows).
   const { shown: shownData, moreRow } = useIncrementalRows(visibleData);
 
-  function exportExcel() {
+  async function exportExcelData() {
     const exportData = visibleData.filter((row) => {
       const tanggal = String(row.tanggal || '').slice(0, 10);
       const mulaiMatch = !exportDateRange.mulai || tanggal >= exportDateRange.mulai;
@@ -496,46 +496,44 @@ export default function Pemeliharaan() {
         message: 'Tidak ada data yang sesuai dengan filter dan rentang tanggal untuk diekspor.',
         tone: 'info',
       });
-    const headers = [
-      'ID Request',
-      'Nama Pekerjaan',
-      'Lokasi',
-      'Titik Lokasi',
-      'Kategori',
-      'PIC RT',
-      'Nama Perusahaan',
-      'Transaksi',
-      'Nilai Invoice',
-      'Tanggal Input',
-      'Status',
-      'Tanggal Selesai',
-    ];
-    const body = exportData.map((row) => [
-      row.kode,
-      row.judul,
-      row.lokasi,
-      row.titik_lokasi || '-',
-      row.kategori,
-      row.pic || '-',
-      row.stage2_vendor || '-',
-      paymentLabel(row),
-      row.stage2_invoice_amount !== null &&
-      row.stage2_invoice_amount !== undefined &&
-      row.stage2_invoice_amount !== ''
-        ? `Rp ${money(row.stage2_invoice_amount)}`
-        : '-',
-      String(row.tanggal || '').slice(0, 10),
-      statusLabel[row.status] || row.status,
-      row.status === 'selesai' ? String(row.tanggal_selesai || '').slice(0, 10) || '-' : '-',
-    ]);
-    const html = `<table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((v) => `<td style="mso-number-format:'\@'">${excelCell(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-    const blob = new Blob([`\ufeff${html}`], { type: 'application/vnd.ms-excel' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pemeliharaan_filtered_${localToday()}.xls`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    try {
+      await exportExcel({
+        filename: `pemeliharaan_filtered_${localToday()}`,
+        sheet: 'Pemeliharaan',
+        rows: exportData,
+        columns: [
+          { header: 'ID Request', width: 130, value: (row) => row.kode },
+          { header: 'Nama Pekerjaan', width: 260, value: (row) => row.judul },
+          { header: 'Lokasi', width: 160, value: (row) => row.lokasi },
+          { header: 'Titik Lokasi', width: 160, value: (row) => row.titik_lokasi || '-' },
+          { header: 'Kategori', width: 130, value: (row) => row.kategori },
+          { header: 'PIC RT', width: 150, value: (row) => row.pic || '-' },
+          { header: 'Nama Perusahaan', width: 180, value: (row) => row.stage2_vendor || '-' },
+          { header: 'Transaksi', width: 180, value: (row) => paymentLabel(row) },
+          {
+            header: 'Nilai Invoice',
+            width: 140,
+            type: 'number',
+            format: '"Rp "#,##0',
+            value: (row) => angkaExcel(row.stage2_invoice_amount),
+          },
+          { header: 'Tanggal Input', width: 110, type: 'date', value: (row) => tanggalExcel(row.tanggal) },
+          { header: 'Status', width: 120, value: (row) => statusLabel[row.status] || row.status },
+          {
+            header: 'Tanggal Selesai',
+            width: 110,
+            type: 'date',
+            value: (row) => (row.status === 'selesai' ? tanggalExcel(row.tanggal_selesai) : null),
+          },
+        ],
+      });
+    } catch {
+      return alert({
+        title: 'Gagal export',
+        message: 'File Excel gagal dibuat. Coba lagi beberapa saat.',
+        tone: 'error',
+      });
+    }
     toast(`${exportData.length} data berhasil diexport ke Excel.`);
   }
 
@@ -640,7 +638,7 @@ export default function Pemeliharaan() {
           />
         </div>
         <button
-          onClick={exportExcel}
+          onClick={exportExcelData}
           className="h-11 px-4 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800"
         >
           <span className="material-symbols-outlined text-[18px] align-middle mr-1">download</span>

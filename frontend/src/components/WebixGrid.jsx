@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import * as webix from 'webix';
+import webix from '../webix';
 import 'webix/webix.css';
 import '../webix-theme.css';
 

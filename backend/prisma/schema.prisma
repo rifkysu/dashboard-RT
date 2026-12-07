@@ -57,6 +57,8 @@ model User {
   kendaraanUpdated    Kendaraan[]    @relation("KendaraanUpdatedBy")
   kendaraanServiceCreated KendaraanService[] @relation("KendaraanServiceCreatedBy")
   kendaraanServiceUpdated KendaraanService[] @relation("KendaraanServiceUpdatedBy")
+  kendaraanPinjamCreated  KendaraanPinjam[]  @relation("KendaraanPinjamCreatedBy")
+  kendaraanPinjamUpdated  KendaraanPinjam[]  @relation("KendaraanPinjamUpdatedBy")
   ruangRapatCreated   RuangRapat[]   @relation("RuangRapatCreatedBy")
   ruangRapatUpdated   RuangRapat[]   @relation("RuangRapatUpdatedBy")
   ruangRapatCancelled RuangRapat[]   @relation("RuangRapatCancelledBy")
@@ -223,6 +225,7 @@ model Kendaraan {
   createdBy User? @relation("KendaraanCreatedBy", fields: [created_by], references: [id], onDelete: SetNull)
   updatedBy User? @relation("KendaraanUpdatedBy", fields: [updated_by], references: [id], onDelete: SetNull)
   services  KendaraanService[]
+  pinjam    KendaraanPinjam[]
 
   @@index([plate])
   @@map("kendaraan")
@@ -249,6 +252,36 @@ model KendaraanService {
 
   @@unique([kendaraan_id, tanggal_service]) // satu kendaraan tidak bisa dicatat service 2x di tanggal yang sama
   @@map("kendaraan_service")
+}
+
+// Peminjaman kendaraan dinas -- isi sama dengan formulir kertas "format pinjam mobil" (bisa diunduh PDF).
+// Bagian pengembalian (kondisi, dikembalikan, diterima) boleh kosong saat pinjam dan diisi belakangan.
+// Ikut terhapus kalau kendaraannya dihapus.
+model KendaraanPinjam {
+  id               Int       @id @default(autoincrement())
+  kendaraan_id     Int
+  keperluan        String    @db.VarChar(500)
+  tanggal_pakai    DateTime  @db.Date
+  jam_mulai        DateTime  @db.Time(0)
+  jam_selesai      DateTime  @db.Time(0)
+  nama_peminjam    String    @db.VarChar(150) // "Peminjam Kendaraan Dinas" (kolom Dikembalikan)
+  nama_pemakai     String?   @db.VarChar(150) // "Pemakai Kendaraan Dinas" (kolom Diterima)
+  kondisi          String?   @db.VarChar(255) // kondisi kendaraan saat dikembalikan
+  tanggal_kembali  DateTime? @db.Date
+  jam_kembali      DateTime? @db.Time(0)
+  tanggal_terima   DateTime? @db.Date
+  jam_terima       DateTime? @db.Time(0)
+  created_by       Int?
+  updated_by       Int?
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @default(now()) @updatedAt
+
+  kendaraan Kendaraan @relation(fields: [kendaraan_id], references: [id], onDelete: Cascade)
+  createdBy User?     @relation("KendaraanPinjamCreatedBy", fields: [created_by], references: [id], onDelete: SetNull)
+  updatedBy User?     @relation("KendaraanPinjamUpdatedBy", fields: [updated_by], references: [id], onDelete: SetNull)
+
+  @@index([kendaraan_id, tanggal_pakai])
+  @@map("kendaraan_pinjam")
 }
 
 model RuangRapat {
