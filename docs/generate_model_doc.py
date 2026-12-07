@@ -1379,7 +1379,7 @@ def isi_aplikasi():
             ["Kendaraan", "Nama barang dari daftar BMN; jenis Roda 2/4/6; No Polisi unik (dicek sebelum foto/dokumen disimpan); "
              "saat edit, kendaraan dicek masih ada sebelum foto/dokumen disimpan; tanggal tahun 1950-2100, masa berlaku STNK & waktu pajak tidak sebelum tanggal perolehan; tanggal service tidak melebihi hari ini "
              "dan tidak ganda per tanggal; maks. 6 foto. Peminjaman: keperluan & nama peminjam wajib, jam selesai > jam mulai, tidak bentrok "
-             "jam di tanggal yang sama, tanggal dikembalikan/diterima tidak sebelum tanggal pemakaian & tidak melebihi hari ini. Di modal Detail: mengosongkan tanggal & keluar dari status Servis tanpa "
+             "jam di tanggal yang sama; tanggal & jam dikembalikan/diterima bebas dipilih (hanya dicek valid). Di modal Detail: mengosongkan tanggal & keluar dari status Servis tanpa "
              "riwayat service minta konfirmasi."],
             ["Ruang Rapat", "Jam selesai > jam mulai; rentang maks. 90 hari; tidak boleh beririsan tanggal+jam "
              "di ruangan yang sama; Nama & No. HP PIC serta nota dinas PDF wajib (kecuali Admin/Kabag), nama PIC harus berisi huruf (\"-\" saja ditolak); No. HP PIC format 08... / +628... (sama dengan Daftar Akun; nilai lama seperti \"-\" tetap diterima selama tidak diubah); nomor surat maks. 100 karakter; nama file surat maks. 255 "

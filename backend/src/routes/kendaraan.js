@@ -750,7 +750,7 @@ function pinjamPayload(b) {
   if (!text(b.nama_peminjam, 150, true)) return { error: 'Nama peminjam wajib diisi (maksimal 150 karakter).' };
   if (!text(b.nama_pemakai, 150)) return { error: 'Nama pemakai maksimal 150 karakter.' };
   if (!text(b.kondisi, 255)) return { error: 'Kondisi kendaraan maksimal 255 karakter.' };
-  const today = todayJakarta();
+  // Tanggal & jam pengembalian bebas dipilih (boleh tanggal lampau/mendatang); cukup valid formatnya.
   for (const [tgl, jam, label] of [
     ['tanggal_kembali', 'jam_kembali', 'dikembalikan'],
     ['tanggal_terima', 'jam_terima', 'diterima'],
@@ -760,11 +760,6 @@ function pinjamPayload(b) {
     if (t != null && !realDate(t)) return { error: `Tanggal ${label} tidak valid.` };
     if (j != null && (typeof j !== 'string' || !TIME_RE.test(j))) return { error: `Jam ${label} tidak valid.` };
     if (j && !t) return { error: `Isi tanggal ${label} bila jamnya diisi.` };
-    if (t && t < b.tanggal_pakai)
-      return { error: `Tanggal ${label} tidak boleh sebelum tanggal pemakaian.` };
-    if (t && t > today) return { error: `Tanggal ${label} tidak boleh melebihi hari ini.` };
-    if (t && j && t === b.tanggal_pakai && j < b.jam_mulai)
-      return { error: `Jam ${label} tidak boleh sebelum jam mulai pemakaian.` };
   }
   return {
     data: {

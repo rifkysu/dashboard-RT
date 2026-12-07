@@ -58,20 +58,11 @@ function cekPinjam(f) {
   if (!f.nama_peminjam.trim()) return 'Nama peminjam wajib diisi.';
   return null;
 }
-function cekKembali(k, item) {
+// Tanggal dikembalikan/diterima bebas dipilih (tidak dibatasi tanggal pemakaian maupun hari ini).
+function cekKembali(k) {
   if (!k.kondisi.trim()) return 'Kondisi kendaraan saat kembali wajib diisi.';
   if (!k.tanggal_kembali || !k.jam_kembali) return 'Tanggal dan pukul dikembalikan wajib diisi.';
-  const today = todayLocal();
-  for (const [t, j, label] of [
-    [k.tanggal_kembali, k.jam_kembali, 'dikembalikan'],
-    [k.tanggal_terima, k.jam_terima, 'diterima'],
-  ]) {
-    if (j && !t) return `Isi tanggal ${label} bila jamnya diisi.`;
-    if (t && t < item.tanggal_pakai) return `Tanggal ${label} tidak boleh sebelum tanggal pemakaian.`;
-    if (t && t > today) return `Tanggal ${label} tidak boleh melebihi hari ini.`;
-    if (t && j && t === item.tanggal_pakai && j < item.jam_mulai)
-      return `Jam ${label} tidak boleh sebelum jam mulai pemakaian (${item.jam_mulai}).`;
-  }
+  if (k.jam_terima && !k.tanggal_terima) return 'Isi tanggal diterima bila jamnya diisi.';
   return null;
 }
 
@@ -176,8 +167,8 @@ export default function PinjamKendaraan({ vehicle, kembalikanId = null, onClose 
   function bukaKembali(item) {
     const isi = ambil(item, KEMBALI_KOSONG);
     if (!sudahKembali(item)) {
-      // Default: dikembalikan & diterima sekarang (tetap bisa diubah / dikosongkan bagian diterima).
-      const t = todayLocal() < item.tanggal_pakai ? item.tanggal_pakai : todayLocal();
+      // Default: dikembalikan & diterima hari ini, jam sekarang (bebas diubah / bagian diterima dikosongkan).
+      const t = todayLocal();
       Object.assign(isi, { tanggal_kembali: t, jam_kembali: nowTime(), tanggal_terima: t, jam_terima: nowTime() });
     }
     setKembali({ item, data: isi });
@@ -220,7 +211,7 @@ export default function PinjamKendaraan({ vehicle, kembalikanId = null, onClose 
 
   async function simpanKembali(laluPdf) {
     const { item, data } = kembali;
-    const problem = cekKembali(data, item);
+    const problem = cekKembali(data);
     if (problem) {
       await alert({ title: 'Data pengembalian belum valid', message: problem, tone: 'warning' });
       return;
@@ -598,8 +589,6 @@ export default function PinjamKendaraan({ vehicle, kembalikanId = null, onClose 
                     <div className="grid grid-cols-[1fr_110px] gap-2">
                       <DateInput
                         value={kembali.data[tgl]}
-                        min={kembali.item.tanggal_pakai}
-                        max={todayLocal()}
                         onChange={setK(tgl)}
                         className={inputCls}
                         aria-label={`Tanggal ${sub.toLowerCase()}`}
