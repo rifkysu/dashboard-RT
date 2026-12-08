@@ -301,10 +301,16 @@ function useKetersediaan(room, dates, kecualiIds = []) {
 }
 
 // Sama dengan conflictWhere di backend: tanggal beririsan DAN jam beririsan (jam sama di setiap tanggal).
-const bentrokDengan = (items, form, dates) =>
+// Yang mengunci slot hanya booking yang sudah disetujui; pengajuan lain yang masih menunggu approval boleh
+// bertumpuk (antreDengan) dan otomatis ditolak bila salah satu pengajuan di slot itu disetujui.
+const irisan = (items, form, dates) =>
   items && form.start && form.end && form.start < form.end
     ? items.filter((x) => kenaTanggal(x, dates) && x.start < form.end && x.end > form.start)
     : [];
+const bentrokDengan = (items, form, dates) =>
+  irisan(items, form, dates).filter((x) => x.approval !== 'menunggu');
+const antreDengan = (items, form, dates) =>
+  irisan(items, form, dates).filter((x) => x.approval === 'menunggu');
 const rentangTgl = (x) =>
   (x.end_date || x.date) !== x.date
     ? `${fmtTanggal(x.date)} s/d ${fmtTanggal(x.end_date)}`
@@ -340,6 +346,8 @@ function PanelKetersediaan({ form, dates, cek, bentrok }) {
       </p>
     );
   const ids = new Set(bentrok.map((x) => x.id));
+  const antre = antreDengan(cek.items, form, dates);
+  const idsAntre = new Set(antre.map((x) => x.id));
   const jamLengkap = form.start && form.end && form.start < form.end;
   return (
     <div className="md:col-span-2 space-y-2.5" aria-live="polite">
@@ -368,6 +376,16 @@ function PanelKetersediaan({ form, dates, cek, bentrok }) {
           </div>
         )
       )}
+      {bentrok.length === 0 && antre.length > 0 && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span className="material-symbols-outlined text-amber-600">hourglass_top</span>
+          <span>
+            <b>Ada {antre.length} pengajuan lain yang menunggu approval</b> di jam ini. Anda tetap bisa
+            mengajukan; bila salah satu pengajuan disetujui, pengajuan lain di jam yang sama otomatis
+            ditolak karena jadwal bentrok.
+          </span>
+        </div>
+      )}
       <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
         <div className="text-xs font-semibold text-slate-700">
           Jam terisi di {judulRuang(form.room)} ·{' '}
@@ -382,13 +400,18 @@ function PanelKetersediaan({ form, dates, cek, bentrok }) {
             {cek.items.map((x) => (
               <li
                 key={x.id}
-                className={`flex items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${ids.has(x.id) ? 'border-red-300 bg-red-50 text-red-800' : 'border-slate-200 bg-slate-50 text-slate-700'}`}
+                className={`flex items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${ids.has(x.id) ? 'border-red-300 bg-red-50 text-red-800' : idsAntre.has(x.id) ? 'border-amber-300 border-dashed bg-amber-50 text-amber-900' : x.approval === 'menunggu' ? 'border-dashed border-slate-300 bg-slate-50 text-slate-700' : 'border-slate-200 bg-slate-50 text-slate-700'}`}
               >
                 <span className="font-mono font-bold tabular-nums shrink-0">
                   {x.start}–{x.end}
                 </span>
                 <span className="min-w-0">
                   <span className="block font-semibold truncate">{x.title}</span>
+                  {x.approval === 'menunggu' && (
+                    <span className="block text-[10.5px] font-semibold text-amber-700">
+                      Menunggu approval
+                    </span>
+                  )}
                   {(dates.length > 1 || (x.end_date || x.date) !== x.date) && (
                     <span className="block text-[11px] opacity-75">{rentangTgl(x)}</span>
                   )}
@@ -1335,7 +1358,11 @@ export default function GuestBooking() {
                   <span className="font-semibold text-dinas-ink truncate">{b.title}</span>
                   {b.cancelled ? (
                     <span className="shrink-0 text-[11px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
-                      {b.cancelled_by_self ? 'Dibatalkan oleh Anda' : 'Dibatalkan Biro Umum'}
+                      {b.cancelled_by_self
+                        ? 'Dibatalkan oleh Anda'
+                        : b.approval === 'ditolak'
+                          ? 'Ditolak'
+                          : 'Dibatalkan Biro Umum'}
                     </span>
                   ) : (
                     <span className="shrink-0 flex items-center gap-1.5">
@@ -1365,6 +1392,16 @@ export default function GuestBooking() {
                   {b.tanggal_count > 1 ? ` · ${b.tanggal_count} tanggal` : ''}
                 </div>
                 <div className="text-xs text-slate-600 mt-0.5">{tanggalBooking(b)}</div>
+                {!b.cancelled && (
+                  <div
+                    className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded border ${b.approval === 'menunggu' ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}
+                  >
+                    <span className="material-symbols-outlined text-[13px]">
+                      {b.approval === 'menunggu' ? 'hourglass_top' : 'verified'}
+                    </span>
+                    {b.approval === 'menunggu' ? 'Menunggu persetujuan pengelola ruangan' : 'Disetujui'}
+                  </div>
+                )}
                 {b.cancelled && b.cancel_reason && (
                   <div className="text-[11px] text-red-700 mt-0.5">Alasan: {b.cancel_reason}</div>
                 )}

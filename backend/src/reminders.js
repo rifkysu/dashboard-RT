@@ -64,6 +64,7 @@ async function jalankanPengingat(sekarang = new Date()) {
       where: {
         guest_id: { not: null },
         cancelled_at: null,
+        status_approval: 'disetujui', // booking yang masih menunggu approval tidak diingatkan
         booking_date: { gte: hariIni, lt: lusa }, // kandidat: mulai hari ini atau besok
         OR: [{ reminder_h1_at: null }, { reminder_jam_at: null }],
         guest: { is_blocked: false },

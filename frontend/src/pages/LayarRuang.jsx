@@ -493,7 +493,12 @@ function Layar({ room }) {
       .get('/ruang-rapat/public-schedule', { params: { from, to } })
       .then((r) => {
         if (id !== reqRef.current) return;
-        setItems((r.data.data || []).filter((x) => x.room === room && !x.cancelled));
+        // Booking yang masih menunggu approval belum ditampilkan di layar ruangan.
+        setItems(
+          (r.data.data || []).filter(
+            (x) => x.room === room && !x.cancelled && x.approval !== 'menunggu',
+          ),
+        );
         setOffline(false);
       })
       .catch(() => {

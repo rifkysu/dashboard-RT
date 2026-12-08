@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import api from '../api';
 import { subscribeLive } from '../live';
 import visibleInterval from '../utils/visibleInterval';
+import useLive from '../hooks/useLive';
 
 const AuthContext = createContext(null);
 
@@ -45,6 +46,9 @@ export function AuthProvider({ children }) {
   const [maintenance, setMaintenance] = useState({});
   // Jumlah akun yang minta reset kata sandi (khusus admin & kabag) -> badge menu Akun & Akses.
   const [resetRequestCount, setResetRequestCount] = useState(0);
+  // Badge menu Approval Booking = booking yang menunggu keputusan akun ini (Admin/Kabag & Pengelola Ruang
+  // Rapat) + keputusan atas booking akun ini sendiri yang belum dibaca (umpan balik, semua akun).
+  const [approvalCount, setApprovalCount] = useState(0);
   const [loggedOut, setLoggedOut] = useState(false);
 
   function refreshResetRequests() {
@@ -62,6 +66,21 @@ export function AuthProvider({ children }) {
     api
       .get('/users/reset-requests/count')
       .then((res) => setResetRequestCount(res.data.count || 0))
+      .catch(() => {});
+  }
+
+  function refreshApprovalCount() {
+    let current = null;
+    try {
+      current = JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {}
+    if (!localStorage.getItem('token') || !current) {
+      setApprovalCount(0);
+      return;
+    }
+    api
+      .get('/approval-booking/jumlah')
+      .then((res) => setApprovalCount((res.data.data?.menunggu || 0) + (res.data.data?.baru || 0)))
       .catch(() => {});
   }
 
@@ -122,12 +141,16 @@ export function AuthProvider({ children }) {
       refreshUser();
       refreshMaintenance();
       refreshResetRequests();
+      refreshApprovalCount();
     }, 30000);
   }, [user?.id]);
 
   useEffect(() => {
     refreshResetRequests();
-  }, [user?.id, user?.role]);
+    refreshApprovalCount();
+  }, [user?.id, user?.role, user?.ruang_satker]);
+  // Booking baru / diputus di tab lain -> badge langsung ikut.
+  useLive('approval-booking', () => refreshApprovalCount());
 
   // Live-reload lewat koneksi live bersama (src/live.js):
   // - "maintenance": admin toggle maintenance -> menu langsung ke-blokir/ke-buka untuk semua user.
@@ -234,6 +257,8 @@ export function AuthProvider({ children }) {
         isMenuDown,
         resetRequestCount,
         refreshResetRequests,
+        approvalCount,
+        refreshApprovalCount,
       }}
     >
       {children}

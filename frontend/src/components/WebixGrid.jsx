@@ -19,6 +19,8 @@ export const esc = (v) =>
 //   - elemen yang bisa diklik: <button data-act="nama-aksi">; dropdown: <select data-act="nama-aksi">.
 // onAction(act, row, value) dipanggil saat tombol diklik / select berubah.
 // ctx + ctxKey: konteks tambahan untuk template (mis. user, busyId). Saat ctxKey berubah, sel digambar ulang.
+// css: class tambahan untuk grid (mis. 'bu-grid-rapi' = gaya tabel bersih tanpa garis vertikal, lihat webix-theme.css).
+// headerRowHeight: tinggi baris header (opsional). height boleh berubah (mis. menyesuaikan jumlah baris).
 export default function WebixGrid({
   rows,
   columns,
@@ -29,6 +31,8 @@ export default function WebixGrid({
   emptyText = 'Belum ada data.',
   height = 640,
   rowHeight = 64,
+  css = '',
+  headerRowHeight,
 }) {
   const boxRef = useRef(null);
   const gridRef = useRef(null);
@@ -46,9 +50,10 @@ export default function WebixGrid({
     const grid = webix.ui({
       container: box,
       view: 'datatable',
-      css: 'webix_data_border webix_header_border bu-grid',
+      css: `webix_data_border webix_header_border bu-grid ${css}`.trim(),
       height,
       rowHeight,
+      ...(headerRowHeight ? { headerRowHeight } : {}),
       select: false,
       scrollX: true,
       resizeColumn: true,
@@ -132,6 +137,14 @@ export default function WebixGrid({
       }
     });
   }, [rows]);
+
+  // Tinggi berubah (mis. tabel menyesuaikan jumlah baris) -> ubah ukuran tanpa membuat ulang grid.
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || grid.config.height === height) return;
+    grid.define('height', height);
+    grid.resize();
+  }, [height]);
 
   // Konteks berubah (mis. baris sedang diproses) -> gambar ulang sel tanpa menyentuh data.
   useEffect(() => {

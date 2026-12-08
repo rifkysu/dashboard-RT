@@ -18,9 +18,12 @@ const MENU_KEYS = [
   // Bukan maintenance: is_active = tautan kiosk (/jadwal-rapat) DITAMPILKAN di landing page.
   // Baris belum ada = disembunyikan (default). Diatur Admin/Kabag di Settings.
   'kiosk-tampil',
+  // Bukan maintenance: is_active = Daftar Akun DITUTUP (link & halaman /register disembunyikan, API menolak).
+  // Baris belum ada = pendaftaran dibuka (default). Diatur Admin/Kabag di Settings.
+  'daftar-tutup',
 ];
 // Halaman publik (tanpa login) yang status maintenance-nya boleh dibaca siapa saja.
-const PUBLIC_KEYS = ['landing', 'kiosk', 'kiosk-tampil'];
+const PUBLIC_KEYS = ['landing', 'kiosk', 'kiosk-tampil', 'daftar-tutup'];
 
 // Bus internal untuk broadcast SSE tiap admin toggle maintenance, supaya
 // semua user yang sedang buka web langsung ke-update real-time tanpa perlu

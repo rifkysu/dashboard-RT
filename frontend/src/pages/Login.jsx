@@ -5,6 +5,7 @@ import { useAuth, homePath } from '../context/AuthContext';
 import AuthShell from '../components/AuthShell';
 import { validateLogin } from '../utils/validation';
 import LoginSplash from '../components/LoginSplash';
+import useDaftarDibuka from '../hooks/useDaftarDibuka';
 
 // "Ingat saya": email terakhir disimpan di perangkat ini supaya terisi otomatis (kata sandi TIDAK pernah disimpan).
 const REMEMBER_KEY = 'rememberEmail';
@@ -21,6 +22,8 @@ const BANNED_MESSAGE =
   'Akun Anda telah diblokir oleh admin karena terdeteksi melanggar ketentuan penggunaan atau melakukan spam berlebihan. Hubungi admin Biro Umum jika menurut Anda ini sebuah kesalahan.';
 
 export default function Login() {
+  // Daftar Akun bisa disembunyikan Admin/Kabag di Settings -> tautan daftar ikut disembunyikan.
+  const daftarDibuka = useDaftarDibuka();
   const location = useLocation();
   // Datang dari halaman Daftar Akun -> tampilkan pesan sukses & isi email otomatis.
   const registered = location.state?.registered === true;
@@ -308,12 +311,14 @@ export default function Login() {
               </button>
             </form>
 
-            <p className="mt-7 text-center text-xs text-slate-500 md:hidden">
-              Belum memiliki akun pegawai?
-              <Link to="/register" className="text-[#1e3a5f] hover:underline font-semibold ml-1">
-                Daftar Akun Baru
-              </Link>
-            </p>
+            {daftarDibuka && (
+              <p className="mt-7 text-center text-xs text-slate-500 md:hidden">
+                Belum memiliki akun pegawai?
+                <Link to="/register" className="text-[#1e3a5f] hover:underline font-semibold ml-1">
+                  Daftar Akun Baru
+                </Link>
+              </p>
+            )}
           </div>
 
           {/* Kanan: info daftar akun, disembunyikan di mobile */}
@@ -343,12 +348,19 @@ export default function Login() {
                   <span className="material-symbols-outlined">meeting_room</span>Booking ruang rapat
                 </li>
               </ul>
-              <Link
-                to="/register"
-                className="inline-block mt-6 px-5 py-2.5 rounded-lg bg-white text-dinas text-sm font-bold hover:bg-[#f7efe0] transition"
-              >
-                Daftar akun pegawai
-              </Link>
+              {daftarDibuka ? (
+                <Link
+                  to="/register"
+                  className="inline-block mt-6 px-5 py-2.5 rounded-lg bg-white text-dinas text-sm font-bold hover:bg-[#f7efe0] transition"
+                >
+                  Daftar akun pegawai
+                </Link>
+              ) : daftarDibuka === false ? (
+                <p className="mt-6 text-[13px] text-white/80">
+                  Pendaftaran akun mandiri sedang ditutup. Hubungi admin Biro Umum untuk dibuatkan
+                  akses.
+                </p>
+              ) : null}
             </div>
             <div className="text-xs text-white/60 leading-relaxed mt-10">
               Lupa kata sandi atau akun terkunci? Ajukan reset dari halaman ini, atau hubungi admin

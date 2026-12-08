@@ -785,8 +785,11 @@ class PinjamError extends Error {
 const TERBUKA = '9999-12-31 23:59';
 const masaMulai = (tgl, jam) => `${dateOnly(tgl)} ${timeOnly(jam)}`;
 const masaSelesai = (tgl, jam) => (tgl ? `${dateOnly(tgl)} ${jam ? timeOnly(jam) : '23:59'}` : TERBUKA);
+const kunciKendaraan = (tx, kendaraanId) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'kendaraan_pinjam:' + kendaraanId}))`;
+const KOLOM_PINJAM = ['keperluan', 'tanggal_pakai', 'jam_mulai', 'nama_peminjam', 'nama_pemakai'];
 async function cekBentrokPinjam(tx, kendaraanId, data, excludeId) {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'kendaraan_pinjam:' + kendaraanId}))`;
+  await kunciKendaraan(tx, kendaraanId);
   const mulai = masaMulai(data.tanggal_pakai, data.jam_mulai);
   const selesai = masaSelesai(data.tanggal_kembali, data.jam_kembali);
   const calon = await tx.kendaraanPinjam.findMany({
@@ -894,11 +897,20 @@ router.put('/:id/pinjam/:pinjamId', async (req, res) => {
       return res
         .status(403)
         .json({ message: 'Hanya pembuat peminjaman atau Admin/Kabag yang bisa mengubahnya.' });
+    // Hanya bagian peminjaman yang diubah di sini; data pengembalian diubah lewat PUT .../kembali.
+    // Jadi form "Ubah" yang dibuka sebelum orang lain mencatat pengembalian tidak menghapus pengembalian itu.
+    const isi = Object.fromEntries(KOLOM_PINJAM.map((k) => [k, data[k]]));
     const row = await prisma.$transaction(async (tx) => {
-      await cekBentrokPinjam(tx, id, data, pinjamId);
+      await kunciKendaraan(tx, id);
+      const kini = await tx.kendaraanPinjam.findUnique({
+        where: { id: pinjamId },
+        select: { tanggal_kembali: true, jam_kembali: true },
+      });
+      if (!kini) throw new PinjamError(404, 'Data peminjaman tidak ditemukan.');
+      await cekBentrokPinjam(tx, id, { ...isi, ...kini }, pinjamId);
       return tx.kendaraanPinjam.update({
         where: { id: pinjamId },
-        data: { ...data, updated_by: req.user.id },
+        data: { ...isi, updated_by: req.user.id },
         ...PINJAM_RESPONSE,
       });
     });
@@ -940,19 +952,27 @@ router.put('/:id/pinjam/:pinjamId/kembali', async (req, res) => {
       return res
         .status(403)
         .json({ message: 'Hanya pembuat peminjaman atau Admin/Kabag yang bisa mencatat pengembalian.' });
-    // Validasi memakai aturan yang sama dengan form lengkap (urutan tanggal/jam terhadap pemakaian).
     const lama = serializePinjam(sebelum);
-    const gabung = { ...lama };
-    for (const k of KOLOM_KEMBALI) gabung[k] = b[k] ?? null;
-    const { data, error } = pinjamPayload(gabung);
-    if (error) return res.status(400).json({ message: error });
-    const row = await prisma.kendaraanPinjam.update({
-      where: { id: pinjamId },
-      data: {
-        ...Object.fromEntries(KOLOM_KEMBALI.map((k) => [k, data[k]])),
-        updated_by: req.user.id,
-      },
-      ...PINJAM_RESPONSE,
+    const row = await prisma.$transaction(async (tx) => {
+      await kunciKendaraan(tx, id);
+      // Baca ulang bagian peminjaman terbaru (bisa saja baru diubah orang lain), lalu validasi dengan
+      // aturan yang sama dengan form lengkap.
+      const kini = await tx.kendaraanPinjam.findUnique({ where: { id: pinjamId } });
+      if (!kini) throw new PinjamError(404, 'Data peminjaman tidak ditemukan.');
+      const gabung = serializePinjam(kini);
+      for (const k of KOLOM_KEMBALI) gabung[k] = b[k] ?? null;
+      const { data, error } = pinjamPayload(gabung);
+      if (error) throw new PinjamError(400, error);
+      // Mengubah jam kembali jadi lebih lambat bisa menabrak peminjaman berikutnya.
+      await cekBentrokPinjam(tx, id, data, pinjamId);
+      return tx.kendaraanPinjam.update({
+        where: { id: pinjamId },
+        data: {
+          ...Object.fromEntries(KOLOM_KEMBALI.map((k) => [k, data[k]])),
+          updated_by: req.user.id,
+        },
+        ...PINJAM_RESPONSE,
+      });
     });
     await catat(req, {
       modul: 'kendaraan',
@@ -963,6 +983,7 @@ router.put('/:id/pinjam/:pinjamId/kembali', async (req, res) => {
     });
     res.json({ data: serializePinjam(row) });
   } catch (err) {
+    if (err instanceof PinjamError) return res.status(err.status).json({ message: err.message });
     if (err.code === 'P2025')
       return res.status(404).json({ message: 'Data peminjaman tidak ditemukan.' });
     logger.error('PUT pengembalian kendaraan gagal', { error: err });

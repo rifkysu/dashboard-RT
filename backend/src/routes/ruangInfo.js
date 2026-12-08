@@ -200,6 +200,23 @@ function validDetail(b, wajib) {
       data.link_foto = v;
     }
   }
+  // Kontak PIC ruangan (opsional): nama berisi huruf, No. HP format 08... / +628... (spasi & tanda hubung dibuang).
+  if (b.pic_nama !== undefined) {
+    if (b.pic_nama !== null && typeof b.pic_nama !== 'string')
+      return { error: 'Nama PIC ruangan tidak valid.' };
+    const v = (b.pic_nama || '').trim().replace(/\s+/g, ' ');
+    if (v.length > 150) return { error: 'Nama PIC ruangan maksimal 150 karakter.' };
+    if (v && !/\p{L}/u.test(v)) return { error: 'Nama PIC ruangan harus berisi nama yang valid.' };
+    data.pic_nama = v || null;
+  }
+  if (b.pic_hp !== undefined) {
+    if (b.pic_hp !== null && typeof b.pic_hp !== 'string')
+      return { error: 'No. HP PIC ruangan tidak valid.' };
+    const v = (b.pic_hp || '').replace(/[\s-]/g, '');
+    if (v && !/^(\+?62|0)8\d{7,12}$/.test(v))
+      return { error: 'No. HP PIC ruangan tidak valid (contoh: 081234567890 atau +6281234567890).' };
+    data.pic_hp = v || null;
+  }
   if (b.tema !== undefined) {
     if (b.tema === null || b.tema === '') data.tema = null;
     else if (validTema(b.tema)) data.tema = b.tema;
@@ -281,6 +298,24 @@ router.get('/foto/:id/file', async (req, res) => {
   } catch (err) {
     logger.error('GET file foto ruang gagal', { error: err });
     res.status(500).json({ message: 'Gagal memuat foto.' });
+  }
+});
+
+// Kontak PIC tiap ruangan (nama & No. HP) -> semua akun login, supaya pemesan mudah menghubungi pengelola ruangan.
+// Sengaja terpisah dari GET / yang publik (layar ruangan, landing, kiosk): nomor HP pegawai tidak diumbar ke publik.
+// { data: { "SETJEN II": { pic_nama, pic_hp }, ... } } -- hanya ruangan yang kontaknya diisi.
+router.get('/kontak', requireAuth, cacheGet(), async (req, res) => {
+  try {
+    const rows = await prisma.ruangProfil.findMany({
+      where: { OR: [{ pic_nama: { not: null } }, { pic_hp: { not: null } }] },
+      select: { room: true, pic_nama: true, pic_hp: true },
+    });
+    res.json({
+      data: Object.fromEntries(rows.map((r) => [r.room, { pic_nama: r.pic_nama, pic_hp: r.pic_hp }])),
+    });
+  } catch (err) {
+    logger.error('GET kontak ruang gagal', { error: err });
+    res.status(500).json({ message: 'Gagal memuat kontak PIC ruangan.' });
   }
 });
 

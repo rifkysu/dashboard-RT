@@ -43,6 +43,14 @@ export const NAME_RE = /^[\p{L}][\p{L} .,'-]*$/u;
 export const HP_RE = /^(\+?62|0)8\d{7,12}$/;
 export const normalizePhone = (v) => String(v || '').replace(/[\s-]/g, '');
 export const UNIT_KERJA = ['rt', 'perlengkapan', 'kendaraan', 'protokol', 'lainnya'];
+// Label unit kerja (sama dengan pilihan di Daftar Akun / Profil).
+export const UNIT_KERJA_LABEL = {
+  rt: 'Bagian Rumah Tangga',
+  perlengkapan: 'Bagian Perlengkapan & Pengadaan',
+  kendaraan: 'Subbag Pengelolaan Kendaraan',
+  protokol: 'Subbag Persuratan & Protokoler',
+  lainnya: 'Unit Kerja Lainnya',
+};
 
 // Syarat kata sandi baru (Daftar Akun & Reset Kata Sandi), ditampilkan sebagai daftar centang di bawah kolomnya
 // (components/SyaratSandi.jsx). Sama dengan passwordIssue di backend/src/routes/auth.js -- ubah keduanya.

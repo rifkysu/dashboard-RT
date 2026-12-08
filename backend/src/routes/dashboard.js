@@ -29,6 +29,7 @@ router.get('/summary', async (req, res) => {
       prisma.ruangRapat.findMany({
         where: {
           cancelled_at: null,
+          status_approval: 'disetujui', // hanya booking yang sudah disetujui
           booking_date: { lte: new Date(`${todayIso}T00:00:00Z`) },
           end_date: { gte: new Date(`${todayIso}T00:00:00Z`) },
         },

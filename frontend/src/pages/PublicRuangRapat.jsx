@@ -176,7 +176,11 @@ function useJadwalHariIni(today) {
         if (id !== reqRef.current) return;
         setItems(
           (r.data.data || []).filter(
-            (x) => !x.cancelled && (x.end_date || x.date) >= d && x.date <= d,
+            (x) =>
+              !x.cancelled &&
+              x.approval !== 'menunggu' && // rapat hari ini: hanya yang sudah disetujui
+              (x.end_date || x.date) >= d &&
+              x.date <= d,
           ),
         );
         setGagal(false);

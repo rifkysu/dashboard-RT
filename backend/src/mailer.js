@@ -108,7 +108,7 @@ async function sendVerifyEmail({ to, nama, verifyUrl }) {
   logger.info('Email verifikasi terkirim', { to });
 }
 
-// Email booking ruang rapat untuk tamu (kiosk): ajukan / edit / batal.
+// Email booking ruang rapat: tamu (kiosk) ajukan / edit / batal / pengingat, dan keputusan approval (pegawai & tamu).
 // `rincian` = daftar [label, nilai] yang ditampilkan sebagai tabel; `sebelumnya` (opsional, untuk edit)
 // = daftar [label, nilai] data lama supaya tamu melihat apa yang berubah.
 const JENIS_BOOKING = {
@@ -116,7 +116,20 @@ const JENIS_BOOKING = {
     subjek: 'Booking Ruang Rapat Berhasil Diajukan',
     judul: 'Booking Berhasil Diajukan',
     warna: '#0f172a',
-    intro: 'Booking ruang rapat Anda sudah kami terima. Berikut rinciannya:',
+    intro: 'Booking ruang rapat Anda sudah kami terima dan sedang menunggu persetujuan pengelola ruangan. Berikut rinciannya:',
+  },
+  // Keputusan approval per booking (routes/approvalBooking.js), untuk pegawai maupun tamu.
+  disetujui: {
+    subjek: 'Booking Ruang Rapat Disetujui',
+    judul: 'Booking Disetujui',
+    warna: '#047857',
+    intro: 'Booking ruang rapat Anda sudah disetujui pengelola ruangan. Berikut rinciannya:',
+  },
+  ditolak: {
+    subjek: 'Booking Ruang Rapat Ditolak',
+    judul: 'Booking Ditolak',
+    warna: '#b91c1c',
+    intro: 'Mohon maaf, booking ruang rapat Anda ditolak pengelola ruangan. Berikut rinciannya:',
   },
   edit: {
     subjek: 'Booking Ruang Rapat Berhasil Diubah',
@@ -190,4 +203,9 @@ async function sendBookingEmail({ to, nama, jenis, rincian, sebelumnya, catatan 
   logger.info('Email booking tamu terkirim', { to, jenis });
 }
 
-module.exports = { isMailConfigured, sendResetPasswordEmail, sendVerifyEmail, sendBookingEmail };
+module.exports = {
+  isMailConfigured,
+  sendResetPasswordEmail,
+  sendVerifyEmail,
+  sendBookingEmail,
+};

@@ -46,15 +46,94 @@ export default function Settings() {
           <span className="menu-kicker">Biro Umum / Settings</span>
           <h1 className="text-3xl font-bold">Settings</h1>
           <p className="text-sm mt-1">
-            Pengaturan tampilan kiosk dan mode maintenance sistem Biro Umum.
+            Pengaturan pendaftaran akun, tampilan kiosk, dan mode maintenance sistem Biro Umum.
           </p>
         </div>
       </div>
       <div className="space-y-4">
+        <DaftarAkunPanel maintenance={maintenance} refreshMaintenance={refreshMaintenance} />
         <KioskLandingPanel maintenance={maintenance} refreshMaintenance={refreshMaintenance} />
         <MaintenancePanel maintenance={maintenance} refreshMaintenance={refreshMaintenance} />
       </div>
     </div>
+  );
+}
+
+// Buka / tutup Daftar Akun. Disimpan sebagai baris 'daftar-tutup' (is_active = DITUTUP); belum ada baris = dibuka.
+// Ditutup: tautan "Daftar" di landing & login disembunyikan, halaman /register menampilkan info, API menolak.
+function DaftarAkunPanel({ maintenance, refreshMaintenance }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const { confirm, toast } = useFeedback();
+  const dibuka = !maintenance['daftar-tutup']?.is_active;
+
+  async function ubah(buka) {
+    if (
+      !(await confirm({
+        title: buka ? 'Buka pendaftaran akun?' : 'Sembunyikan pendaftaran akun?',
+        message: buka
+          ? 'Tautan "Daftar Akun" muncul lagi di landing page & halaman login, dan pegawai bisa membuat akun sendiri.'
+          : 'Tautan "Daftar Akun" disembunyikan dari landing page & halaman login, dan pendaftaran baru ditolak. Akun yang sudah ada tetap bisa login.',
+        confirmText: buka ? 'Ya, Buka' : 'Ya, Sembunyikan',
+        tone: buka ? 'info' : 'warning',
+        icon: buka ? 'person_add' : 'person_off',
+      }))
+    )
+      return;
+    setSaving(true);
+    setError('');
+    try {
+      await api.put('/maintenance/daftar-tutup', { is_active: !buka });
+      refreshMaintenance();
+      toast(buka ? 'Pendaftaran akun dibuka.' : 'Pendaftaran akun disembunyikan.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Gagal menyimpan pengaturan pendaftaran.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="shrink-0 w-10 h-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center">
+            <span className="material-symbols-outlined text-[22px]">person_add</span>
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-bold text-slate-900 leading-tight">Pendaftaran Akun</h2>
+            <p className="text-[11px] text-slate-500">
+              Tampilkan atau sembunyikan menu <b>Daftar Akun</b> di landing page & halaman login.
+              Saat disembunyikan, pendaftaran baru juga ditolak server.
+            </p>
+            <div
+              className={`text-[11px] font-bold mt-1 ${dibuka ? 'text-emerald-700' : 'text-slate-500'}`}
+            >
+              {dibuka ? 'DIBUKA' : 'DISEMBUNYIKAN'}
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={dibuka}
+          onClick={() => ubah(!dibuka)}
+          disabled={saving}
+          aria-label="Buka pendaftaran akun"
+          title={dibuka ? 'Sembunyikan pendaftaran' : 'Buka pendaftaran'}
+          className={`w-11 h-6 rounded-full relative transition-colors shrink-0 disabled:opacity-60 ${dibuka ? 'bg-emerald-500' : 'bg-slate-300'}`}
+        >
+          <span
+            className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${dibuka ? 'left-[22px]' : 'left-0.5'}`}
+          ></span>
+        </button>
+      </div>
+      {error && (
+        <div className="mt-3 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+          {error}
+        </div>
+      )}
+    </section>
   );
 }
 

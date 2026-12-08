@@ -258,6 +258,12 @@ export default function RuangRapatSchedule({ autoRotate = false, onAddBooking })
                 </span>
               )}
             </div>
+            {x.approval === 'menunggu' && (
+              <div className="mt-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-amber-300 bg-amber-50 text-amber-800 text-[10px] font-bold">
+                <span className="material-symbols-outlined text-[12px]">hourglass_top</span>
+                Menunggu approval
+              </div>
+            )}
             <div className="font-bold text-[13px] mt-1 leading-snug line-clamp-3">{x.title}</div>
             {x.pic && (
               <div className="mt-1 flex items-center gap-1 text-[11px] font-medium opacity-80 min-w-0">

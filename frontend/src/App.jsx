@@ -24,6 +24,7 @@ const pages = {
   LayarRuang: () => import('./pages/LayarRuang'),
   FotoRuang: () => import('./pages/FotoRuang'),
   Riwayat: () => import('./pages/Riwayat'),
+  ApprovalBooking: () => import('./pages/ApprovalBooking'),
   Landing: () => import('./pages/Landing'),
 };
 // Setelah aplikasi di-deploy ulang, file halaman lama (nama ber-hash) sudah terhapus dari server;
@@ -67,6 +68,7 @@ const PublicRuangRapat = lazyPage(pages.PublicRuangRapat);
 const LayarRuang = lazyPage(pages.LayarRuang);
 const FotoRuang = lazyPage(pages.FotoRuang);
 const Riwayat = lazyPage(pages.Riwayat);
+const ApprovalBooking = lazyPage(pages.ApprovalBooking);
 const Landing = lazyPage(pages.Landing);
 
 // Layar ruangan (/ruang) & kiosk (/jadwal-rapat) tidak pernah pindah menu -> tidak perlu prefetch.
@@ -146,6 +148,15 @@ export default function App() {
         <Route path="/akun" element={<Akun />} />
         <Route path="/foto-ruang" element={<FotoRuang />} />
         <Route path="/riwayat" element={<Riwayat />} />
+        <Route
+          path="/approval-booking"
+          element={
+            <MenuGate menuKey="ruang-rapat">
+              <ApprovalBooking />
+            </MenuGate>
+          }
+        />
+        <Route path="/akses-ruang" element={<Navigate to="/approval-booking" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

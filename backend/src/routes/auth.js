@@ -161,6 +161,16 @@ function sanitizeUser(user) {
 // ---------------------------------------------------------
 router.post('/register', registerLimiter, async (req, res) => {
   try {
+    // Admin/Kabag bisa menutup Daftar Akun dari Settings (baris maintenance_mode 'daftar-tutup').
+    const tutup = await prisma.maintenanceMode.findUnique({
+      where: { menu_key: 'daftar-tutup' },
+      select: { is_active: true },
+    });
+    if (tutup?.is_active)
+      return res.status(403).json({
+        code: 'DAFTAR_TUTUP',
+        message: 'Pendaftaran akun sedang ditutup. Hubungi admin Biro Umum untuk dibuatkan akses.',
+      });
     const {
       nama_lengkap: rawNama,
       email: rawEmail,

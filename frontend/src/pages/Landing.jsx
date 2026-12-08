@@ -10,6 +10,7 @@ import api from '../api';
 import { subscribeLive } from '../live';
 import { judulRuang, slugRuang } from '../utils/ruang';
 import useRuangInfo, { useDaftarRuang } from '../hooks/useRuangInfo';
+import useDaftarDibuka from '../hooks/useDaftarDibuka';
 import { useBagian } from '../components/BagianTabs';
 import { RuangThumb, RuangMaintenanceTag } from '../components/RuangFoto';
 
@@ -360,7 +361,7 @@ function RuangHariIni() {
   function load() {
     api
       .get('/ruang-rapat/public-schedule', { params: { from: today, to: today } })
-      .then((r) => setItems(r.data.data || []))
+      .then((r) => setItems((r.data.data || []).filter((x) => x.approval !== 'menunggu'))) // hanya yang sudah disetujui
       .catch(() => setItems((prev) => prev || []));
   }
   useEffect(() => {
@@ -668,6 +669,7 @@ export default function Landing() {
   const [landingDown, setLandingDown] = useState(null);
   // Tautan kiosk di landing page (diatur Admin/Kabag di Settings); default disembunyikan.
   const [tampilKiosk, setTampilKiosk] = useState(false);
+  const daftarDibuka = useDaftarDibuka(); // Daftar Akun bisa disembunyikan Admin di Settings
   const sorotan = tampilKiosk ? SOROTAN : SOROTAN.filter((s) => s !== SOROTAN_KIOSK);
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -801,12 +803,14 @@ export default function Landing() {
             ))}
           </nav>
           <div className="flex items-center gap-2 shrink-0">
-            <Link
-              to="/register"
-              className="hidden sm:inline-block px-4 py-2 rounded-lg text-sm font-semibold text-white/85 transition-colors hover:bg-white/10"
-            >
-              Daftar
-            </Link>
+            {daftarDibuka && (
+              <Link
+                to="/register"
+                className="hidden sm:inline-block px-4 py-2 rounded-lg text-sm font-semibold text-white/85 transition-colors hover:bg-white/10"
+              >
+                Daftar
+              </Link>
+            )}
             <Link
               to="/login"
               className="px-4 py-2 rounded-lg bg-white text-dinas text-sm font-bold shadow-sm transition hover:bg-[#e9d8b5] hover:shadow-[0_0_0_4px_rgba(184,137,59,.25)]"
@@ -839,12 +843,14 @@ export default function Landing() {
                 </span>
               </a>
             ))}
-            <Link
-              to="/register"
-              className="mt-2 flex justify-center px-3 py-3 rounded-lg border border-white/20 text-sm font-semibold text-white"
-            >
-              Daftar akun pegawai
-            </Link>
+            {daftarDibuka && (
+              <Link
+                to="/register"
+                className="mt-2 flex justify-center px-3 py-3 rounded-lg border border-white/20 text-sm font-semibold text-white"
+              >
+                Daftar akun pegawai
+              </Link>
+            )}
           </nav>
         )}
         <ScrollProgress />
@@ -917,14 +923,16 @@ export default function Landing() {
                     </span>
                   </Link>
                 </Magnetic>
-                <Magnetic strength={0.2}>
-                  <Link
-                    to="/register"
-                    className="px-6 py-3.5 rounded-xl border border-white/30 bg-white/5 text-white text-sm font-semibold backdrop-blur transition hover:bg-white/15 hover:border-white/50"
-                  >
-                    Daftar akun pegawai
-                  </Link>
-                </Magnetic>
+                {daftarDibuka && (
+                  <Magnetic strength={0.2}>
+                    <Link
+                      to="/register"
+                      className="px-6 py-3.5 rounded-xl border border-white/30 bg-white/5 text-white text-sm font-semibold backdrop-blur transition hover:bg-white/15 hover:border-white/50"
+                    >
+                      Daftar akun pegawai
+                    </Link>
+                  </Magnetic>
+                )}
               </div>
               <dl className="mt-12 flex flex-wrap gap-x-10 gap-y-5">
                 {STATS.map((st, i) => (

@@ -15,6 +15,7 @@ const usersRoutes = require('./routes/users');
 const guestRoutes = require('./routes/guest');
 const ruangInfoRoutes = require('./routes/ruangInfo');
 const riwayatRoutes = require('./routes/riwayat');
+const approvalBookingRoutes = require('./routes/approvalBooking');
 const live = require('./live');
 const logger = require('./logger');
 const { ensureUploadRoot } = require('./fileStorage');
@@ -110,6 +111,8 @@ app.use('/api/guest', live.notifyOnWrite('ruang-rapat'), guestRoutes);
 // Foto & fasilitas ruang rapat (layar /ruang/:slug); diubah Admin/Kabag -> layar ruangan ikut update live.
 app.use('/api/ruang-info', live.notifyOnWrite('ruang-info'), ruangInfoRoutes);
 app.use('/api/riwayat', riwayatRoutes);
+// Tandai keputusan sudah dibaca hanya mengubah data pemohon itu sendiri -> tidak di-broadcast ke semua tab.
+app.use('/api/approval-booking', live.notifyOnWrite('approval-booking', { except: ['/saya/dilihat'] }), approvalBookingRoutes);
 
 // Endpoint API yang tidak dikenal -> JSON berpesan jelas (bukan halaman HTML default Express),
 // supaya frontend tidak cuma menampilkan "Gagal ..." -- biasanya karena backend belum di-restart

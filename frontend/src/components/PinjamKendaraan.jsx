@@ -182,12 +182,8 @@ export default function PinjamKendaraan({ vehicle, kembalikanId = null, onClose 
     setSaving(true);
     try {
       if (editId) {
-        // PUT menerima formulir lengkap: data pengembalian yang sudah ada ikut dikirim apa adanya.
-        const lama = items.find((x) => x.id === editId);
-        await api.put(`/kendaraan/${vehicle.id}/pinjam/${editId}`, {
-          ...ambil(lama, KEMBALI_KOSONG),
-          ...form,
-        });
+        // Hanya bagian peminjaman; data pengembalian tidak disentuh (diubah lewat tombol Kembalikan).
+        await api.put(`/kendaraan/${vehicle.id}/pinjam/${editId}`, form);
         toast('Data peminjaman berhasil diperbarui.');
       } else {
         await api.post(`/kendaraan/${vehicle.id}/pinjam`, form);

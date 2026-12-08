@@ -17,6 +17,8 @@ const menu = [
     menuKey: 'ruang-rapat',
     ruang: true,
   },
+  // Semua role: status booking sendiri; pengelola biro & Admin/Kabag: antrean persetujuan (badge = menunggu).
+  { to: '/approval-booking', icon: 'fact_check', label: 'Approval Booking', ruang: true },
   { to: '/akun', icon: 'group', label: 'Akun & Akses', adminOnly: true },
   { to: '/riwayat', icon: 'history', label: 'Riwayat Aktivitas', adminOnly: true },
   {
@@ -44,7 +46,7 @@ export default function Sidebar({
   theme = 'light',
   onThemeChange,
 }) {
-  const { user, isAdmin, isRuang, logout, isMenuDown, resetRequestCount } = useAuth();
+  const { user, isAdmin, isRuang, logout, isMenuDown, resetRequestCount, approvalCount } = useAuth();
   // Popup animasi logo ~3 detik sebelum benar-benar logout.
   const [leaving, setLeaving] = useState(false);
   const navigate = useNavigate();
@@ -102,7 +104,12 @@ export default function Sidebar({
             .map((item) => {
               const down = item.menuKey ? isMenuDown(item.menuKey) : false;
               // Badge permintaan reset kata sandi di menu Akun & Akses (admin).
-              const notif = item.to === '/akun' ? resetRequestCount : 0;
+              const notif =
+                item.to === '/akun'
+                  ? resetRequestCount
+                  : item.to === '/approval-booking'
+                    ? approvalCount
+                    : 0;
               return (
                 <NavLink
                   key={item.to}

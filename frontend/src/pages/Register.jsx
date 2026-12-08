@@ -5,8 +5,11 @@ import { validateRegister, normalizePhone, PASSWORD_MIN } from '../utils/validat
 import AuthShell from '../components/AuthShell';
 import SyaratSandi from '../components/SyaratSandi';
 import { useAuth, homePath } from '../context/AuthContext';
+import useDaftarDibuka from '../hooks/useDaftarDibuka';
 
 export default function Register() {
+  // Ditutup Admin/Kabag di Settings -> formulir diganti pemberitahuan (server juga menolak pendaftaran).
+  const daftarDibuka = useDaftarDibuka();
   const [form, setForm] = useState({
     nama_lengkap: '',
     email: '',
@@ -107,6 +110,22 @@ export default function Register() {
             </p>
           </div>
 
+          {daftarDibuka === false ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-900 flex items-start gap-3">
+              <span className="material-symbols-outlined text-amber-600">person_off</span>
+              <div>
+                <b>Pendaftaran akun sedang ditutup.</b>
+                <div className="text-xs mt-1">
+                  Hubungi admin Biro Umum untuk dibuatkan akses. Sudah punya akun?{' '}
+                  <Link to="/login" className="font-semibold text-[#1e3a5f] hover:underline">
+                    Masuk di sini
+                  </Link>
+                  .
+                </div>
+              </div>
+            </div>
+          ) : (
+          <>
           {error && (
             <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">
               {error}
@@ -315,6 +334,8 @@ export default function Register() {
               <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
             </button>
           </form>
+          </>
+          )}
 
           <div className="mt-6 pt-5 border-t border-slate-100 text-center">
             <p className="text-xs text-slate-500">

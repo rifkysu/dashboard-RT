@@ -15,6 +15,7 @@ const MAX_TEKS = 300;
 
 // Nilai mentah database -> teks tampilan (null = kosong).
 function tampil(v, tipe) {
+  if (tipe === 'yaTidak') return v ? 'Ya' : 'Tidak';
   if (v === null || v === undefined || v === '') return null;
   if (tipe === 'tanggal') {
     const s = v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
@@ -104,7 +105,7 @@ const MODUL = {
     fields: {
       agenda: ['Agenda'], nomor_surat: ['Nomor surat'], room: ['Ruangan'], pic: ['PIC'], pic_phone: ['No. HP PIC'],
       booking_date: ['Tanggal mulai', 'tanggal'], end_date: ['Sampai tanggal', 'tanggal'], start_time: ['Jam mulai', 'jam'], end_time: ['Jam selesai', 'jam'],
-      surat_status: ['Status surat', 'surat'],
+      surat_status: ['Status surat', 'surat'], status_approval: ['Status approval'],
     },
     files: { surat_file_path: ['Surat permohonan', 'surat_name'] },
   },
@@ -112,6 +113,7 @@ const MODUL = {
     fields: {
       room: ['Nama ruangan'], satuan_kerja: ['Satuan kerja'], kapasitas: ['Kapasitas (kursi)'], lokasi: ['Lokasi / lantai'], link_foto: ['Link dokumentasi foto'],
       tema: ['Tema layar', 'tema'], fasilitas: ['Fasilitas', 'fasilitas'],
+      pic_nama: ['Nama PIC ruangan'], pic_hp: ['No. HP PIC ruangan'],
     },
     files: {},
   },
@@ -205,6 +207,7 @@ const potong = (v, n) => (v == null ? null : String(v).slice(0, n));
  *             | 'pinjam-tambah' | 'pinjam-ubah' | 'pinjam-kembali' | 'pinjam-hapus'
  *             | 'foto-tambah' | 'foto-ubah' | 'foto-hapus' | 'foto-urutan'
  *             | 'role' | 'ban' | 'aktifkan' | 'verifikasi-email' | 'link-reset' | 'blokir-tamu' | 'buka-blokir-tamu'
+ *             | 'approval-disetujui' | 'approval-ditolak' (modul 'ruang-rapat', approval per booking)
  *   ref     : { id, kode, label, grup? } data yang disentuh (grup = kunci "Riwayat data ini" lintas baris)
  *   bandingkanDengan: { modul, sebelum, sesudah } -> perubahan dihitung otomatis; atau langsung `perubahan`
  *   aktor   : opsional, menggantikan pelaku dari req (mis. pendaftar akun yang belum login)

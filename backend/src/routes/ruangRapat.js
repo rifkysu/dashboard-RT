@@ -26,7 +26,18 @@ const suratStatus = (fileData) => (fileData ? 'diterima' : 'belum');
 // Daftar ruangan dari tabel ruang_profil (dikelola admin), bukan konstanta.
 const { ruangValid, cekMaintenance } = require('../ruangList');
 const { catat, ringkas, pilihKolom, tampil } = require('../audit');
-const { emailBooking, teksTanggal, jam } = require('../bookingMail');
+const { emailBooking, rincianBooking, teksTanggal, jam } = require('../bookingMail');
+const {
+  biroRuang,
+  bolehApprove,
+  catatApproval,
+  dataApproval,
+  pemohonDari,
+  pemohonInclude,
+} = require('../approvalBooking');
+const live = require('../live');
+// Antrean approval berubah -> menu Approval Booking (badge & tabel) ikut diperbarui.
+const sinyalApproval = () => live.broadcast('approval-booking');
 // Riwayat aktivitas: kode = ruangan, label = agenda. Daftar tanggal ditulis "3 Nov 2026" / "3 Nov 2026 - 5 Nov 2026".
 // grup = booking_group: satu pengajuan tetap satu riwayat walau booking-nya dipecah (batal sebagian, tanggal loncat-loncat).
 const refBooking = (b, id, grup) => ({
@@ -60,16 +71,14 @@ const DATE_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const validText = (v, m) => typeof v === 'string' && v.trim().length > 0 && v.length <= m;
 // Aturan isian booking per role:
-// - Admin/Kabag: PIC (nama & No. HP) dan nota dinas boleh kosong; PIC kosong disimpan '-' (sama dengan data lama).
-// - Semua role lain (Karyawan, PIC, Pengelola Ruang Rapat): Nama PIC, No. HP PIC, DAN nota dinas (PDF) wajib --
-//   salah satu kosong = tidak bisa booking; nota dinas juga tidak bisa dihapus setelahnya.
+// - Admin/Kabag: PIC (nama & No. HP) boleh kosong; PIC kosong disimpan '-' (sama dengan data lama).
+// - Semua role lain (Karyawan, PIC, Pengelola Ruang Rapat): Nama PIC & No. HP PIC wajib.
+// Nota dinas TIDAK lagi wajib: setiap booking masuk antrean approval biro pemilik ruangan (src/approvalBooking.js).
+// Surat tetap boleh diunggah (opsional) lewat tab Surat.
 const picOpsional = (req) => isAdminRole(req.user?.role);
-const nodinWajib = (req) => !isAdminRole(req.user?.role);
-const isPdf = (v) => typeof v === 'string' && v.startsWith('data:application/pdf;base64,');
 const kosong = (v) => v == null || (typeof v === 'string' && v.trim() === '');
 // Nama PIC wajib (role selain Admin/Kabag) harus berisi huruf -- isian "-" / "." / angka saja ditolak.
 const validNamaPic = (v) => validText(v, 150) && /\p{L}/u.test(v);
-const NODIN_WAJIB_MSG = 'Nota dinas (PDF) wajib diunggah untuk booking ruang rapat.';
 // Booking hanya boleh diubah / dikelola suratnya / dibatalkan oleh akun yang membuatnya; Admin/Kabag boleh semua.
 // Booking tamu Google & data lama tanpa pembuat (created_by kosong) hanya bisa dikelola Admin/Kabag.
 const BUKAN_PEMILIK_MSG =
@@ -120,6 +129,18 @@ const dateRuns = (list) => {
   }
   return runs;
 };
+// Tanggal pilihan dengan jam masing-masing: slots = [{ date, start, end }] -> [[bd, ed, start, end], ...].
+// Tanggal berurutan dengan jam yang SAMA digabung jadi satu booking multi-hari; jam beda = booking terpisah.
+const slotRuns = (slots) => {
+  const runs = [];
+  for (const s of [...slots].sort((a, b) => a.date.localeCompare(b.date))) {
+    const t = date(s.date),
+      last = runs[runs.length - 1];
+    if (last && t - last[1] === DAY && last[2] === s.start && last[3] === s.end) last[1] = t;
+    else runs.push([t, t, s.start, s.end]);
+  }
+  return runs;
+};
 const rangeError = (bd, ed) =>
   ed < bd
     ? 'Tanggal selesai tidak boleh sebelum tanggal mulai.'
@@ -127,9 +148,12 @@ const rangeError = (bd, ed) =>
       ? `Booking maksimal ${MAX_DAYS} hari.`
       : null;
 // Bentrok = rentang tanggal beririsan DAN jam beririsan (karena jamnya sama setiap hari).
-const conflictWhere = (room, bd, ed, st, et, excludeId) => ({
+// Approval per booking: yang mengunci slot hanya booking yang SUDAH DISETUJUI. Booking yang masih menunggu boleh
+// bertumpuk di slot yang sama; begitu salah satunya disetujui, yang lain otomatis ditolak (lihat tolakBentrok).
+const conflictWhere = (room, bd, ed, st, et, excludeId, status = 'disetujui') => ({
   ...(excludeId ? { id: { not: excludeId } } : {}),
   cancelled_at: null,
+  status_approval: status,
   room,
   booking_date: { lte: ed },
   end_date: { gte: bd },
@@ -138,14 +162,15 @@ const conflictWhere = (room, bd, ed, st, et, excludeId) => ({
 });
 const fmtDate = (d) => d.toISOString().slice(0, 10);
 const conflictMessage = (c) =>
-  `Ruangan sudah dibooking pada waktu tersebut: "${c.agenda}" (${fmtDate(c.booking_date)}${+c.end_date !== +c.booking_date ? ` s/d ${fmtDate(c.end_date)}` : ''}, ${c.start_time.toISOString().slice(11, 16)}–${c.end_time.toISOString().slice(11, 16)}).`;
+  `Ruangan sudah dibooking dan disetujui pada waktu tersebut: "${c.agenda}" (${fmtDate(c.booking_date)}${+c.end_date !== +c.booking_date ? ` s/d ${fmtDate(c.end_date)}` : ''}, ${c.start_time.toISOString().slice(11, 16)}–${c.end_time.toISOString().slice(11, 16)}).`;
 // Kunci per ruangan selama transaksi, supaya dua booking bersamaan untuk ruangan yang sama tidak lolos cek bentrok berbarengan.
 const lockRoom = (tx, room) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'ruang_rapat:' + room}))`;
 class HttpError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code) {
     super(message);
     this.status = status;
+    if (code) this.code = code;
   }
 }
 const out = (r) =>
@@ -167,11 +192,18 @@ const out = (r) =>
     cancelledByGuest: undefined,
     guest: undefined,
     ...(r.guest ? { guest_name: r.guest.nama, guest_email: r.guest.email } : {}),
+    // Approval per booking: 'menunggu' | 'disetujui' | 'ditolak' (+ pemutus & catatan).
+    approval: r.status_approval || 'disetujui',
+    approval_oleh_name: r.approvalOleh?.nama_lengkap || null,
+    approvalOleh: undefined,
+    createdBy: undefined,
+    approval_dilihat_at: undefined,
   });
 // Booking dari akun tamu (login Google di landing page) -> nama & email tamu ikut ditampilkan ke pegawai.
 const guestInclude = {
   guest: { select: { nama: true, email: true } },
   cancelledByGuest: { select: { nama: true } },
+  approvalOleh: { select: { nama_lengkap: true } },
 };
 // Rentang tanggal jadwal (?from=YYYY-MM-DD&to=YYYY-MM-DD). Tanpa parameter:
 // 1 bulan ke belakang s/d 1 tahun ke depan, supaya respons tidak terus
@@ -203,6 +235,7 @@ const publicSelect = {
   start_time: true,
   end_time: true,
   surat_status: true,
+  status_approval: true,
 };
 
 // Public read-only schedule. No token required and only schedule information is returned.
@@ -457,15 +490,35 @@ router.post('/', async (req, res) => {
       nomor_surat,
       dates,
     } = req.body;
+    // dates: ['YYYY-MM-DD', ...] (jam sama untuk semua tanggal = start/end) atau [{ date, start, end }, ...]
+    // (jam boleh beda tiap tanggal). Keduanya boleh dicampur; item tanpa jam memakai start/end.
     const picked = dates !== undefined;
-    if (
-      picked &&
-      (!Array.isArray(dates) ||
-        !dates.length ||
-        dates.length > MAX_PICKED ||
-        !dates.every(validDate))
-    )
-      return res.status(400).json({ message: `Pilih 1-${MAX_PICKED} tanggal yang valid.` });
+    let slots = null;
+    if (picked) {
+      if (!Array.isArray(dates) || !dates.length || dates.length > MAX_PICKED)
+        return res.status(400).json({ message: `Pilih 1-${MAX_PICKED} tanggal yang valid.` });
+      slots = dates.map((x) =>
+        typeof x === 'string'
+          ? { date: x, start, end }
+          : x && typeof x === 'object' && !Array.isArray(x)
+            ? { date: x.date, start: x.start ?? start, end: x.end ?? end }
+            : null,
+      );
+      if (slots.some((x) => !x || !validDate(x.date)))
+        return res.status(400).json({ message: `Pilih 1-${MAX_PICKED} tanggal yang valid.` });
+      if (new Set(slots.map((x) => x.date)).size !== slots.length)
+        return res.status(400).json({ message: 'Ada tanggal yang dipilih lebih dari sekali.' });
+      const salahJam = slots.find((x) => !validTime(x.start) || !validTime(x.end));
+      if (salahJam)
+        return res
+          .status(400)
+          .json({ message: `Jam mulai & jam selesai tanggal ${salahJam.date} wajib diisi.` });
+      const terbalik = slots.find((x) => x.start >= x.end);
+      if (terbalik)
+        return res.status(400).json({
+          message: `Jam selesai harus lebih besar dari jam mulai (tanggal ${terbalik.date}).`,
+        });
+    }
     if (!validNomorSurat(nomor_surat))
       return res.status(400).json({ message: 'Nomor surat maksimal 100 karakter.' });
     // Admin/Kabag boleh mengosongkan PIC; yang diisi tetap harus valid.
@@ -476,40 +529,44 @@ router.post('/', async (req, res) => {
       (tanpaPic ? !kosong(pic) && !validText(pic, 150) : !validNamaPic(pic)) ||
       (tanpaPic ? !kosong(pic_phone) && !validPhone(pic_phone) : !validPhone(pic_phone)) ||
       (!picked &&
-        (!validDate(startDate) || (end_date != null && end_date !== '' && !validDate(end_date)))) ||
-      !validTime(start) ||
-      !validTime(end)
+        (!validDate(startDate) ||
+          (end_date != null && end_date !== '' && !validDate(end_date)) ||
+          !validTime(start) ||
+          !validTime(end)))
     )
       return res.status(400).json({
         message:
           'Data booking tidak lengkap atau No. HP PIC tidak valid (contoh: 081234567890 atau +6281234567890).',
       });
-    if (nodinWajib(req) && !isPdf(surat_file_data))
-      return res.status(400).json({ message: NODIN_WAJIB_MSG });
     if (!(await ruangValid(room)) || !validFile(surat_file_data) || !validSuratName(surat_name))
       return res.status(400).json({ message: 'Ruangan, status, atau surat tidak valid.' });
-    if (start >= end)
+    if (!picked && start >= end)
       return res.status(400).json({ message: 'Jam selesai harus lebih besar dari jam mulai.' });
+    // ranges = [[tanggal mulai, tanggal selesai, jam mulai, jam selesai], ...]
     let ranges;
-    if (picked) ranges = dateRuns(dates);
+    if (picked) ranges = slotRuns(slots);
     else {
       const bookingDate = date(startDate),
         endDate = end_date ? date(end_date) : bookingDate;
       const rangeErr = rangeError(bookingDate, endDate);
       if (rangeErr) return res.status(400).json({ message: rangeErr });
-      ranges = [[bookingDate, endDate]];
+      ranges = [[bookingDate, endDate, start, end]];
     }
     const group = crypto.randomUUID(); // semua tanggal pengajuan ini = satu booking (lihat booking_group)
+    let tertolak = [];
     const rows = await prisma.$transaction(
       async (tx) => {
         await lockRoom(tx, room);
+        // Approval per booking: pemberi approval ruangan ini (pengelola biro-nya / Admin/Kabag) -> langsung disetujui.
+        const satker = await biroRuang(tx, room);
+        const otomatis = bolehApprove(req.user, satker);
         const mt = await cekMaintenance(tx, room, ranges);
         if (mt) throw new HttpError(409, mt);
         // Semua tanggal dicek dulu; kalau ada satu saja yang bentrok, tidak ada yang disimpan.
         const conflicts = [];
-        for (const [bd, ed] of ranges) {
+        for (const [bd, ed, st, et] of ranges) {
           const c = await tx.ruangRapat.findFirst({
-            where: conflictWhere(room, bd, ed, time(start), time(end)),
+            where: conflictWhere(room, bd, ed, time(st), time(et)),
             orderBy: [{ booking_date: 'asc' }, { start_time: 'asc' }],
           });
           if (c) conflicts.push(c);
@@ -526,7 +583,7 @@ router.post('/', async (req, res) => {
           ? await saveDataUrl(surat_file_data, surat_name, 'ruang-rapat')
           : null;
         const created = [];
-        for (const [bd, ed] of ranges)
+        for (const [bd, ed, st, et] of ranges)
           created.push(
             await tx.ruangRapat.create({
               data: {
@@ -537,8 +594,8 @@ router.post('/', async (req, res) => {
                 pic_phone: kosong(pic_phone) ? '-' : normPhone(pic_phone),
                 booking_date: bd,
                 end_date: ed,
-                start_time: time(start),
-                end_time: time(end),
+                start_time: time(st),
+                end_time: time(et),
                 surat_status: suratStatus(surat_file_data),
                 surat_name: surat_name || null,
                 surat_file_data: surat_file_data || null,
@@ -546,14 +603,29 @@ router.post('/', async (req, res) => {
                 booking_group: group,
                 created_by: req.user.id,
                 updated_by: req.user.id,
+                ...dataApproval(otomatis, req.user),
               },
-              include: { updatedBy: { select: { nama_lengkap: true } } },
+              include: {
+                updatedBy: { select: { nama_lengkap: true } },
+                approvalOleh: { select: { nama_lengkap: true } },
+              },
             }),
           );
+        const saya = { id: req.user.id, nama: req.user.nama_lengkap, email: req.user.email };
+        await catatApproval(tx, {
+          aksi: otomatis ? 'otomatis' : 'ajukan',
+          rows: created,
+          satker,
+          pemohon: saya,
+          oleh: saya,
+        });
+        // Langsung disetujui -> pengajuan lain yang masih menunggu di slot yang sama otomatis ditolak.
+        if (otomatis) tertolak = await tolakBentrok(tx, created, req.user);
         return created;
       },
       { timeout: 20000 },
     );
+    kabariTolakBentrok(req, tertolak);
     // Booking biasa tetap membalas satu objek (kompatibel); tanggal pilihan membalas array.
     await catat(req, {
       modul: 'ruang-rapat',
@@ -562,13 +634,24 @@ router.post('/', async (req, res) => {
       perubahan: ringkas('ruang-rapat', rows[0]),
       keterangan:
         rows.length > 1
-          ? `${rows.length} rentang tanggal: ${rows.map((r) => teksRentang(r.booking_date, r.end_date)).join(', ')}.`
+          ? `${rows.length} rentang tanggal: ${rows.map((r) => `${teksRentang(r.booking_date, r.end_date)} ${jam(r.start_time)}–${jam(r.end_time)}`).join(', ')}.`
           : undefined,
     });
     broadcastChange();
-    res.status(201).json({ data: picked ? rows.map(out) : out(rows[0]) });
+    sinyalApproval();
+    res.status(201).json({
+      data: picked ? rows.map(out) : out(rows[0]),
+      message:
+        rows[0].status_approval === 'disetujui'
+          ? 'Booking tersimpan dan langsung disetujui.'
+          : 'Booking diajukan dan menunggu persetujuan pengelola ruangan.',
+      ditolak_otomatis: tertolak.length,
+    });
   } catch (err) {
-    if (err instanceof HttpError) return res.status(err.status).json({ message: err.message });
+    if (err instanceof HttpError)
+      return res
+        .status(err.status)
+        .json({ message: err.message, ...(err.code ? { code: err.code } : {}) });
     logger.error('POST ruang rapat gagal', { error: err });
     res.status(500).json({ message: 'Gagal menyimpan booking ruang rapat.' });
   }
@@ -639,13 +722,11 @@ router.put('/:id', async (req, res) => {
     }
     if (b.surat_file_data !== undefined && !validFile(b.surat_file_data))
       return res.status(400).json({ message: 'Dokumen surat tidak valid.' });
-    // Pengelola Ruang Rapat tidak boleh menghapus nota dinas; penggantinya juga harus PDF.
-    if (b.surat_file_data !== undefined && nodinWajib(req) && !isPdf(b.surat_file_data))
-      return res.status(400).json({ message: NODIN_WAJIB_MSG });
     const sebelum = await prisma.ruangRapat.findUnique({
       where: { id },
       select: pilihKolom('ruang-rapat'),
     });
+    let tertolak = [];
     const row = await prisma.$transaction(
       async (tx) => {
         const pre = await tx.ruangRapat.findFirst({
@@ -665,6 +746,7 @@ router.put('/:id', async (req, res) => {
             end_date: true,
             start_time: true,
             end_time: true,
+            status_approval: true,
           },
         });
         if (!current) throw new HttpError(404, 'Booking tidak ditemukan atau sudah dibatalkan.');
@@ -673,6 +755,7 @@ router.put('/:id', async (req, res) => {
             409,
             'Booking baru saja diubah pengguna lain. Muat ulang lalu coba lagi.',
           );
+        let jadwalBeda = false; // tanggal / jam / ruangan benar-benar berubah (bukan sekadar dikirim ulang)
         const scheduleChanged =
           b.room !== undefined ||
           b.date !== undefined ||
@@ -706,6 +789,12 @@ router.put('/:id', async (req, res) => {
             orderBy: [{ booking_date: 'asc' }, { start_time: 'asc' }],
           });
           if (conflict) throw new HttpError(409, conflictMessage(conflict));
+          jadwalBeda =
+            (data.room ?? pre.room) !== current.room ||
+            +bd !== +current.booking_date ||
+            +ed !== +current.end_date ||
+            +st !== +current.start_time ||
+            +et !== +current.end_time;
           Object.assign(data, {
             booking_date: bd,
             end_date: ed,
@@ -723,12 +812,36 @@ router.put('/:id', async (req, res) => {
             ? await saveDataUrl(b.surat_file_data, b.surat_name, 'ruang-rapat')
             : null;
         }
+        // Booking yang sudah disetujui lalu jadwalnya diubah oleh bukan pemberi approval ruangan (baru) -> menunggu lagi.
+        const satkerBaru = await biroRuang(tx, data.room ?? pre.room);
+        const ajukanUlang =
+          jadwalBeda &&
+          current.status_approval === 'disetujui' &&
+          !bolehApprove(req.user, satkerBaru);
+        if (ajukanUlang) Object.assign(data, dataApproval(false, req.user));
         data.updated_by = req.user.id;
-        return tx.ruangRapat.update({
+        const updated = await tx.ruangRapat.update({
           where: { id },
           data,
-          include: { updatedBy: { select: { nama_lengkap: true } } },
+          include: {
+            updatedBy: { select: { nama_lengkap: true } },
+            approvalOleh: { select: { nama_lengkap: true } },
+            ...pemohonInclude,
+          },
         });
+        if (ajukanUlang)
+          await catatApproval(tx, {
+            aksi: 'ubah',
+            rows: [updated],
+            satker: satkerBaru,
+            catatan: 'Jadwal diubah setelah disetujui, perlu persetujuan ulang.',
+            pemohon: pemohonDari(updated),
+            oleh: { id: req.user.id, nama: req.user.nama_lengkap },
+          });
+        // Booking disetujui pindah jadwal -> pengajuan menunggu di slot barunya otomatis ditolak.
+        if (jadwalBeda && updated.status_approval === 'disetujui')
+          tertolak = await tolakBentrok(tx, [updated], req.user);
+        return updated;
       },
       { timeout: 20000 },
     );
@@ -738,10 +851,15 @@ router.put('/:id', async (req, res) => {
       ref: refBooking(row),
       bandingkanDengan: { modul: 'ruang-rapat', sebelum, sesudah: row },
     });
+    kabariTolakBentrok(req, tertolak);
     broadcastChange();
+    sinyalApproval();
     res.json({ data: out(row) });
   } catch (err) {
-    if (err instanceof HttpError) return res.status(err.status).json({ message: err.message });
+    if (err instanceof HttpError)
+      return res
+        .status(err.status)
+        .json({ message: err.message, ...(err.code ? { code: err.code } : {}) });
     if (err.code === 'P2025') return res.status(404).json({ message: 'Booking tidak ditemukan.' });
     logger.error('PUT ruang rapat gagal', { error: err });
     res.status(500).json({ message: 'Gagal memperbarui booking.' });
@@ -774,6 +892,102 @@ router.get('/:id/group-dates', async (req, res) => {
     res.status(500).json({ message: 'Gagal mengambil tanggal booking.' });
   }
 });
+// Booking `disetujui` (rows, di dalam transaksi yang sudah mengunci ruangannya) -> pengajuan LAIN yang masih menunggu
+// dan bentrok (ruangan sama, tanggal & jam beririsan) otomatis ditolak karena jadwal bentrok. Hanya tanggal yang bentrok
+// yang ditolak: booking rentang / multi-tanggal dipecah (pecahPembatalan), tanggal lainnya tetap menunggu.
+// Mengembalikan daftar pengajuan yang ditolak untuk audit & email (kabariTolakBentrok, setelah transaksi).
+async function tolakBentrok(tx, rows, oleh) {
+  const sendiri = new Set(rows.map((r) => r.id));
+  const grupSendiri = new Set(rows.map((r) => r.booking_group).filter(Boolean));
+  const kena = new Map(); // id booking menunggu -> { row, dates:Set, lawan }
+  for (const r of rows) {
+    const list = await tx.ruangRapat.findMany({
+      where: conflictWhere(r.room, r.booking_date, r.end_date, r.start_time, r.end_time, null, 'menunggu'),
+      include: pemohonInclude,
+      orderBy: { booking_date: 'asc' },
+    });
+    for (const c of list) {
+      if (sendiri.has(c.id) || (c.booking_group && grupSendiri.has(c.booking_group))) continue;
+      const k = kena.get(c.id) || { row: c, dates: new Set(), lawan: r };
+      const dari = Math.max(+c.booking_date, +r.booking_date),
+        sampai = Math.min(+c.end_date, +r.end_date);
+      for (let t = dari; t <= sampai; t += DAY) k.dates.add(fmtDate(new Date(t)));
+      kena.set(c.id, k);
+    }
+  }
+  if (!kena.size) return [];
+  const sekarang = new Date();
+  const hasil = new Map(); // per pengajuan (booking_group)
+  const satkerRuang = new Map();
+  for (const { row: c, dates, lawan } of kena.values()) {
+    const alasan = `Jadwal bentrok dengan booking lain yang sudah disetujui ("${lawan.agenda}", ${jam(lawan.start_time)}–${jam(lawan.end_time)}).`.slice(0, 480);
+    const group = c.booking_group || crypto.randomUUID();
+    await pecahPembatalan(tx, [c], dates, {
+      group,
+      batal: {
+        cancelled_at: sekarang,
+        cancelled_by: oleh.id,
+        cancel_reason: `Ditolak: ${alasan}`.slice(0, 500),
+        status_approval: 'ditolak',
+        approval_oleh: oleh.id,
+        approval_at: sekarang,
+        approval_catatan: alasan,
+        approval_dilihat_at: null,
+        updated_by: oleh.id,
+      },
+      ubah: { updated_by: oleh.id },
+    });
+    // Potongan tanggal yang ditolak (untuk riwayat & email).
+    const potong = [];
+    for (const d of [...dates].sort()) {
+      const last = potong[potong.length - 1];
+      if (last && +date(d) - +last.end_date === DAY) last.end_date = date(d);
+      else potong.push({ ...c, booking_group: group, booking_date: date(d), end_date: date(d) });
+    }
+    const h = hasil.get(group) || { rows: [], alasan, pemohon: pemohonDari(c), guest: c.guest, created_by: c.created_by };
+    h.rows.push(...potong);
+    hasil.set(group, h);
+    if (!satkerRuang.has(c.room)) satkerRuang.set(c.room, await biroRuang(tx, c.room));
+  }
+  for (const h of hasil.values()) {
+    h.rows.sort((a, b) => +a.booking_date - +b.booking_date);
+    await catatApproval(tx, {
+      aksi: 'ditolak',
+      rows: h.rows,
+      satker: satkerRuang.get(h.rows[0].room) || '',
+      catatan: `Otomatis: ${h.alasan}`,
+      pemohon: h.pemohon,
+      oleh: { id: oleh.id, nama: oleh.nama_lengkap },
+    });
+  }
+  return [...hasil.values()];
+}
+// Setelah transaksi: catat di Riwayat Aktivitas & kirim email ke pemohon yang pengajuannya ditolak otomatis.
+function kabariTolakBentrok(req, list) {
+  for (const h of list || []) {
+    const r0 = h.rows[0];
+    catat(req, {
+      modul: 'ruang-rapat',
+      aksi: 'approval-ditolak',
+      ref: refBooking(r0, r0.id, r0.booking_group),
+      keterangan: `Otomatis menolak booking ${h.pemohon.nama || ''} (${h.rows.length} rentang tanggal). Alasan: ${h.alasan}`,
+    }).catch(() => {});
+    if (h.pemohon.email)
+      emailBooking(
+        { id: h.guest?.id ?? h.created_by, email: h.pemohon.email, nama: h.guest?.nama || h.pemohon.nama },
+        'ditolak',
+        {
+          rincian: rincianBooking(h.rows, [
+            ['Ditolak oleh', `${req.user.nama_lengkap} (otomatis)`],
+            ['Alasan', h.alasan],
+          ]),
+          catatan:
+            'Slot tersebut sudah disetujui untuk pengajuan lain. Silakan ajukan booking di waktu atau ruangan lain.',
+        },
+      );
+  }
+}
+
 // Inti pembatalan per tanggal, dipakai pegawai (/:id/cancel-dates) dan tamu kiosk (routes/guest.js).
 // members = baris aktif satu pengajuan (urut tanggal), cancel = Set tanggal 'YYYY-MM-DD' yang dibatalkan.
 // Tanggal batal disimpan sebagai baris berstatus batal (`batal` = cancelled_at, pembatal, alasan); sisa tanggal
@@ -842,6 +1056,12 @@ async function pecahPembatalan(tx, members, cancel, { batal, group, include, uba
       booking_group: group,
       created_by: m.created_by,
       guest_id: m.guest_id,
+      // Pecahan tetap membawa status approval pengajuannya.
+      status_approval: m.status_approval,
+      approval_catatan: m.approval_catatan,
+      approval_oleh: m.approval_oleh,
+      approval_at: m.approval_at,
+      approval_dilihat_at: m.approval_dilihat_at,
       ...ubah,
     };
     for (const sg of keep.slice(1))
@@ -892,7 +1112,9 @@ router.post('/:id/cancel-dates', async (req, res) => {
         booking_group: true,
         start_time: true,
         end_time: true,
-        guest: { select: { id: true, nama: true, email: true } },
+        created_by: true,
+        status_approval: true,
+        ...pemohonInclude,
       },
     });
     const result = await prisma.$transaction(
@@ -947,7 +1169,19 @@ router.post('/:id/cancel-dates', async (req, res) => {
           .map((d) => tampil(d, 'tanggal'))
           .join(', ')}.${teksAlasan(req)}`,
       });
+    // Dibatalkan saat masih menunggu approval -> tercatat di riwayat approval (hilang dari antrean).
+    if (info?.status_approval === 'menunggu')
+      await catatApproval(prisma, {
+        aksi: 'batal',
+        rows: [{ ...info, id }],
+        satker: await biroRuang(prisma, info.room),
+        catatan: req.body?.reason?.trim() || null,
+        jadwal: `${[...cancel].sort().join(', ')} ${jam(info.start_time)}–${jam(info.end_time)}${result.cancelled ? '' : ' (sebagian tanggal)'}`,
+        pemohon: pemohonDari(info),
+        oleh: { id: req.user.id, nama: req.user.nama_lengkap },
+      });
     broadcastChange();
+    sinyalApproval();
     if (info?.guest)
       emailBooking(info.guest, 'batal-biro', {
         rincian: [
@@ -998,9 +1232,20 @@ router.delete('/:id', async (req, res) => {
         booking_group: true,
         start_time: true,
         end_time: true,
-        guest: { select: { id: true, nama: true, email: true } },
+        created_by: true,
+        status_approval: true,
+        ...pemohonInclude,
       },
     });
+    if (info?.status_approval === 'menunggu')
+      await catatApproval(prisma, {
+        aksi: 'batal',
+        rows: [{ ...info, id }],
+        satker: await biroRuang(prisma, info.room),
+        catatan: req.body?.reason?.trim() || null,
+        pemohon: pemohonDari(info),
+        oleh: { id: req.user.id, nama: req.user.nama_lengkap },
+      });
     if (info)
       await catat(req, {
         modul: 'ruang-rapat',
@@ -1020,6 +1265,7 @@ router.delete('/:id', async (req, res) => {
         ],
         catatan: 'Hubungi Biro Umum bila ada pertanyaan, atau ajukan booking baru lewat kiosk.',
       });
+    sinyalApproval();
     res.json({ message: 'Booking dibatalkan.' });
   } catch (err) {
     logger.error('DELETE ruang rapat gagal', { error: err });
@@ -1031,6 +1277,7 @@ module.exports = router;
 module.exports.booking = {
   pecahPembatalan,
   dateRuns,
+  slotRuns,
   validText,
   validPhone,
   normPhone,
@@ -1045,8 +1292,11 @@ module.exports.booking = {
   conflictWhere,
   conflictMessage,
   lockRoom,
+  tolakBentrok,
+  kabariTolakBentrok,
   HttpError,
   suratStatus,
   out,
   broadcastChange,
+  guestInclude,
 };

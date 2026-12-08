@@ -136,6 +136,17 @@ const AKSI = {
     cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     icon: 'lock_open',
   },
+  // Approval per booking ruang rapat (pengganti nota dinas), lihat menu Approval Booking.
+  'approval-disetujui': {
+    label: 'Booking disetujui',
+    cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: 'verified',
+  },
+  'approval-ditolak': {
+    label: 'Booking ditolak',
+    cls: 'bg-red-50 text-red-700 border-red-200',
+    icon: 'block',
+  },
 };
 // Pilihan filter aksi (beberapa aksi sejenis digabung).
 const FILTER_AKSI = [
@@ -147,6 +158,10 @@ const FILTER_AKSI = [
   {
     value: 'role,ban,aktifkan,verifikasi-email,link-reset,blokir-tamu,buka-blokir-tamu',
     label: 'Pengelolaan akun',
+  },
+  {
+    value: 'approval-disetujui,approval-ditolak',
+    label: 'Approval booking',
   },
 ];
 const ROLE = {

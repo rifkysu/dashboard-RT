@@ -65,6 +65,9 @@ model User {
   maintenanceModeUpdated MaintenanceMode[] @relation("MaintenanceModeUpdatedBy")
   ruangFotoCreated    RuangFoto[]    @relation("RuangFotoCreatedBy")
   ruangProfilUpdated  RuangProfil[]  @relation("RuangProfilUpdatedBy")
+  ruangRapatDiputus   RuangRapat[]   @relation("RuangRapatApprovalOleh")
+  approvalPemohon     RuangRapatApproval[] @relation("RuangRapatApprovalPemohon")
+  approvalOleh        RuangRapatApproval[] @relation("RuangRapatApprovalPelaku")
 
   @@map("users")
 }
@@ -317,6 +320,12 @@ model RuangRapat {
   // Direset (null) saat jadwal booking diedit. Lihat src/reminders.js.
   reminder_h1_at  DateTime?
   reminder_jam_at DateTime?
+  // Approval per booking (migration 0049): menunggu | disetujui | ditolak. Ditolak = juga cancelled_at terisi.
+  status_approval     String    @default("menunggu") @db.VarChar(20)
+  approval_catatan    String?   @db.VarChar(500)
+  approval_oleh       Int?
+  approval_at         DateTime?
+  approval_dilihat_at DateTime?
   created_at      DateTime  @default(now())
   updated_at      DateTime  @default(now()) @updatedAt
 
@@ -325,6 +334,8 @@ model RuangRapat {
   cancelledBy User? @relation("RuangRapatCancelledBy", fields: [cancelled_by], references: [id], onDelete: SetNull)
   guest       GuestAccount? @relation("RuangRapatGuest", fields: [guest_id], references: [id], onDelete: SetNull)
   cancelledByGuest GuestAccount? @relation("RuangRapatCancelledByGuest", fields: [cancelled_by_guest_id], references: [id], onDelete: SetNull)
+  approvalOleh User? @relation("RuangRapatApprovalOleh", fields: [approval_oleh], references: [id], onDelete: SetNull)
+  approvalRiwayat RuangRapatApproval[]
 
   @@index([booking_date, room])
   @@index([room, booking_date, end_date])
@@ -332,6 +343,8 @@ model RuangRapat {
   @@index([cancelled_at])
   @@index([booking_group])
   @@index([guest_id])
+  @@index([status_approval, room])
+  @@index([created_by])
   @@map("ruang_rapat")
 }
 
@@ -394,6 +407,9 @@ model RuangProfil {
   // Periode blokir opsional (migration 0040): NULL keduanya = sampai dibuka lagi.
   maintenance_mulai  DateTime? @db.Date
   maintenance_sampai DateTime? @db.Date
+  // Kontak PIC ruangan (migration 0047) -- hanya untuk akun login (GET /ruang-info/kontak).
+  pic_nama     String?  @db.VarChar(150)
+  pic_hp       String?  @db.VarChar(30)
   updated_by   Int?
   created_at   DateTime @default(now())
   updated_at   DateTime @default(now()) @updatedAt
@@ -402,6 +418,37 @@ model RuangProfil {
 
   @@index([sort_order])
   @@map("ruang_profil")
+}
+
+// Riwayat approval booking ruang rapat (migration 0049). Data ruangan/biro/agenda/jadwal & nama disalin saat kejadian.
+// aksi: ajukan | otomatis (dibuat pemberi approval, langsung disetujui) | disetujui | ditolak | ubah (jadwal diubah,
+// menunggu lagi) | batal (dibatalkan saat masih menunggu).
+model RuangRapatApproval {
+  id            Int      @id @default(autoincrement())
+  booking_id    Int?
+  booking_group String?  @db.VarChar(36)
+  room          String   @db.VarChar(150)
+  satuan_kerja  String   @default("") @db.VarChar(150)
+  agenda        String   @db.VarChar(255)
+  jadwal        String?  @db.VarChar(500)
+  aksi          String   @db.VarChar(20)
+  catatan       String?  @db.VarChar(500)
+  pemohon_id    Int?
+  pemohon_nama  String?  @db.VarChar(150)
+  pemohon_email String?  @db.VarChar(150)
+  oleh_id       Int?
+  oleh_nama     String?  @db.VarChar(150)
+  created_at    DateTime @default(now())
+
+  booking RuangRapat? @relation(fields: [booking_id], references: [id], onDelete: SetNull)
+  pemohon User?       @relation("RuangRapatApprovalPemohon", fields: [pemohon_id], references: [id], onDelete: SetNull)
+  oleh    User?       @relation("RuangRapatApprovalPelaku", fields: [oleh_id], references: [id], onDelete: SetNull)
+
+  @@index([satuan_kerja, created_at])
+  @@index([pemohon_id, created_at])
+  @@index([booking_group])
+  @@index([created_at])
+  @@map("ruang_rapat_approval")
 }
 
 // Riwayat aktivitas (audit trail) -- ditulis lewat src/audit.js, dibaca menu "Riwayat Aktivitas" (Admin/Kabag).

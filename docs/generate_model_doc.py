@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 LOGO = os.path.join(ROOT, "frontend", "public", "logo-kemnaker.png")
 
-TANGGAL = "7 Desember 2026"
+TANGGAL = "8 Desember 2026"
 SISTEM = "Sistem Layanan Biro Umum & Rumah Tangga"
 
 PW, PH = A4
@@ -872,7 +872,8 @@ def isi_aplikasi():
              "Mengedit/menghapus seluruh data + Mode Maintenance, Akun & Akses (ban/aktifkan akun, kirim link "
              "reset, ubah role), tetap dapat mengakses menu yang sedang maintenance."],
             ["Pengelola Ruang Rapat (per biro)", "Diberikan Admin/Kabag lewat menu Akun & Akses dengan memilih *Pengelola Ruang - nama biro* (role `ruang_rapat` + kolom `users.ruang_satker`, migration 0042-0043). Biro Umum tidak punya pengelola karena ruangannya dikelola Admin.",
-             "Setelah login langsung ke Jadwal Ruang Rapat; sidebar **hanya** berisi menu Jadwal Ruang Rapat dan Foto & Fasilitas Ruang. "
+             "Setelah login langsung ke Jadwal Ruang Rapat; sidebar **hanya** berisi menu Jadwal Ruang Rapat, Approval Booking, dan Foto & Fasilitas Ruang. "
+             "Menyetujui / menolak **booking di ruangan biro-nya** (menu Approval Booking, lihat 3.11); booking-nya sendiri di ruangan biro-nya langsung disetujui. "
              "Mengelola booking seperti pegawai lain, serta menambah, mengubah, dan menghapus ruangan (termasuk lokasi/lantai, maintenance ruangan), foto, "
              "dan fasilitas **hanya untuk ruangan biro-nya sendiri**; ruangan biro lain tidak tampil dan ditolak server (403). Dashboard, Pemeliharaan, Pengadaan, dan Kendaraan ditolak (frontend diarahkan "
              "ke Jadwal Ruang Rapat, API 403)."],
@@ -892,9 +893,12 @@ def isi_aplikasi():
             ["Kendaraan: ubah, kembalikan, hapus peminjaman", "-", "Buatan sendiri", "Buatan sendiri", "-", "Semua", "Semua"],
             ["Ruang Rapat: lihat jadwal & booking baru", "-", "Ya", "Ya", "Ya", "Ya", "Ya"],
             ["Ruang Rapat: edit, surat/status, cancel booking", "-", "Buatan sendiri", "Buatan sendiri", "Buatan sendiri", "Semua", "Semua"],
+            ["Ruang Rapat: booking langsung disetujui (tanpa antre approval)", "-", "-", "-", "Ruangan biro sendiri", "Semua", "Semua"],
+            ["Approval Booking: setujui / tolak booking", "-", "-", "-", "Ruangan biro sendiri", "Semua", "Semua"],
             ["Foto & Fasilitas Ruang: tambah & ubah ruangan, foto, fasilitas", "-", "-", "-", "Biro sendiri", "Semua", "Semua"],
             ["Foto & Fasilitas Ruang: hapus ruangan", "-", "-", "-", "Biro sendiri", "Semua", "Semua"],
-            ["Akun & Akses, Riwayat, Settings (Mode Maintenance)", "-", "-", "-", "-", "Ya", "Ya"],
+            ["Foto & Fasilitas Ruang: atur *wajib approval* per ruangan", "-", "-", "-", "Biro sendiri", "Semua", "Semua"],
+            ["Akun & Akses, Riwayat, Settings (Pendaftaran Akun, Kiosk, Mode Maintenance)", "-", "-", "-", "-", "Ya", "Ya"],
             ["Kelola akun Admin (role, ban, link reset, verifikasi)", "-", "-", "-", "-", "-", "Ya"],
             ["Akses menu saat maintenance", "-", "-", "-", "-", "Ya", "Ya"],
         ]),
@@ -967,8 +971,8 @@ def isi_aplikasi():
             "Sesi akun Google tamu **berlaku 7 hari**. Anti-spam: jeda 60 detik antar pengajuan, maks. 3 pengajuan "
             "per 24 jam dan 5 booking aktif per akun (dihitung per pengajuan, bukan per tanggal), satu pengajuan maks. 7 hari berturut-turut (rentang) atau 7 tanggal (pilih) & maks. 90 hari "
             "ke depan, rate limit per akun & IP, serta akun bisa diblokir admin. Daftar *Booking Anda* tampil di "
-            "panel yang sama: satu kartu per pengajuan berisi ruangan, jam, jumlah & daftar tanggalnya, dengan tombol *Batalkan* "
-            "atau label *Dibatalkan oleh Anda* / *Dibatalkan Biro Umum* + alasannya. Alur lengkap kiosk & booking tamu ada di Gambar 12 (9.7).",
+            "panel yang sama: satu kartu per pengajuan berisi ruangan, jam, jumlah & daftar tanggalnya, status approval (Menunggu / Disetujui), tombol *Batalkan* "
+            "atau label *Dibatalkan oleh Anda* / *Ditolak* / *Dibatalkan Biro Umum* + alasannya. Alur lengkap kiosk & booking tamu ada di Gambar 12 (9.7).",
             "Kalender kiosk punya tombol **+ Booking / Tambah** di setiap sel ruangan-tanggal (seperti di menu Ruang Rapat pegawai): "
             "bila tamu sudah login Google, form booking terbuka dengan ruangan & tanggal sel itu terisi (tanggal lewat atau lebih dari 90 hari ditolak); "
             "bila belum login, tamu diarahkan ke tombol *Login dengan Google*. Kalender di landing page tetap hanya-lihat.",
@@ -1088,9 +1092,13 @@ def isi_aplikasi():
             "Admin/Kabag boleh semua booking. Booking buatan orang lain tetap terlihat (detail saja, dengan keterangan terkunci) dan "
             "server menolak perubahan (HTTP 403). Booking tamu Google & data lama tanpa pembuat hanya bisa dikelola Admin/Kabag.",
             "**Isian wajib form booking pegawai per peran**: semua peran selain Admin/Kabag (Karyawan, PIC, Pengelola Ruang Rapat) "
-            "wajib mengisi Nama PIC, No. HP PIC, **dan** mengunggah **nota dinas (PDF)** langsung di form booking; bila salah satunya kosong "
-            "booking tidak bisa disimpan (dicek di frontend & backend, HTTP 400), nota dinas tidak bisa dihapus dan penggantinya juga harus PDF. "
-            "*Admin/Kabag* bebas: boleh booking tanpa PIC maupun nota dinas (PIC kosong disimpan \"-\"; No. HP yang diisi tetap harus valid).",
+            "wajib mengisi Nama PIC & No. HP PIC (dicek di frontend & backend, HTTP 400). *Admin/Kabag* boleh booking tanpa PIC "
+            "(PIC kosong disimpan \"-\"; No. HP yang diisi tetap harus valid).",
+            "**Nota dinas tidak lagi wajib** (sejak 8 Des 2026) dan diganti **approval per booking** (3.11): setiap booking baru "
+            "(pegawai maupun tamu) berstatus *Menunggu approval* sampai diputus pengelola ruang rapat biro pemilik ruangan atau Admin/Kabag. "
+            "Booking yang menunggu **belum mengunci slot**: beberapa pengajuan boleh menunggu di ruangan & jam yang sama; kartunya di kalender bergaris putus-putus dengan label *Menunggu approval*, "
+            "detail booking menampilkan status & pemutusnya. Booking yang ditolak otomatis dibatalkan (label *Ditolak* + alasan saat "
+            "*Tampilkan yang dibatalkan* aktif). Surat tetap bisa diunggah (opsional) lewat tab Surat.",
             "Tombol **Bagian** di atas kalender memilih bagian yang ditampilkan (default bagian pertama, ada *Semua bagian*); "
             "pilihan ruangan di form booking pegawai & tamu dikelompokkan per bagian. Backend menolak booking ke ruangan yang tidak ada di daftar.",
             "Kartu ringkasan: booking hari ini, sedang berlangsung, ruang kosong sekarang, dan booking mendatang "
@@ -1104,7 +1112,9 @@ def isi_aplikasi():
             "**Quick filter bulan** (pilih tahun lalu Jan-Des, tombol Bulan Ini) dan **infinite scroll**: bulan "
             "berikutnya dimuat otomatis saat digulir ke bawah, maks. 12 bulan sekaligus.",
             "**Pilih beberapa tanggal** (loncat-loncat, maks. 60) lewat kalender di form booking; tanggal berurutan "
-            "digabung jadi satu booking, semua dicek bentrok sekaligus (satu bentrok = tidak ada yang disimpan).",
+            "digabung jadi satu booking, semua dicek bentrok sekaligus (satu bentrok = tidak ada yang disimpan). "
+            "Centang **Jam berbeda tiap tanggal** untuk mengatur jam mulai & selesai masing-masing tanggal (tombol *Samakan semua*); "
+            "API menerima `dates: [{ date, start, end }]`, tanggal berurutan hanya digabung bila jamnya sama, dan bentrok dicek per tanggal dengan jamnya sendiri.",
             "**Booking multi-hari** (maks. 90 hari, jam sama setiap hari) dengan label \"Hari 2/3\" di "
             "kalender.",
             "Cek bentrok berdasarkan irisan rentang tanggal dan jam; penguncian per ruangan mencegah "
@@ -1127,6 +1137,10 @@ def isi_aplikasi():
             "(`GET /ruang-rapat/surat-export`)."),
         h2("3.7 Settings - Mode Maintenance (Admin)"),
         *bullets(
+            "Panel **Pendaftaran Akun** (Admin/Kabag): sakelar buka/sembunyikan Daftar Akun. Disimpan di `maintenance_mode` sebagai baris "
+            "`daftar-tutup` (is_active = ditutup; belum ada baris = dibuka), dibaca publik lewat `GET /maintenance/public-status/daftar-tutup`. "
+            "Saat ditutup, tautan Daftar di landing page & halaman Login disembunyikan, halaman /register menampilkan pemberitahuan, dan "
+            "`POST /auth/register` ditolak (HTTP 403, kode DAFTAR_TUTUP). Akun yang sudah ada tetap bisa login.",
             "Panel **Kiosk di Landing Page** (Admin/Kabag): sakelar tampil/sembunyi tautan kiosk /jadwal-rapat di landing page. "
             "Disimpan di tabel `maintenance_mode` sebagai baris `kiosk-tampil` (is_active = ditampilkan; belum ada baris = disembunyikan), "
             "dibaca publik lewat `GET /maintenance/public-status/kiosk-tampil`, diubah lewat `PUT /maintenance/kiosk-tampil` (role lain 403). "
@@ -1200,7 +1214,7 @@ def isi_aplikasi():
             "di data mana, dan apa yang berubah. Mencakup Pemeliharaan, Pengadaan, Kendaraan (termasuk riwayat service), "
             "Ruang Rapat (booking pegawai & tamu Google, ubah jadwal, batal sebagian/seluruhnya + alasan), Ruangan & Foto "
             "(tambah/ubah/ganti nama/hapus ruangan, fasilitas, foto & urutannya), dan Akun "
-            "(daftar & verifikasi email, ubah role, ban/aktifkan, link reset sandi, blokir tamu).",
+            "(daftar & verifikasi email, ubah role, ban/aktifkan, link reset sandi, blokir tamu) dan Approval Booking (keputusan setujui/tolak booking ruang rapat).",
             "Tiap perubahan dicatat per kolom **sebelum -> sesudah** (mis. Status: Pending -> On Progress; Nilai HPS; Jam mulai), "
             "unggahan dokumen dicatat nama filenya (isi file tidak ikut disalin). Data yang **dihapus tetap ada jejaknya**: "
             "isi terakhirnya disimpan di riwayat. Simpan tanpa perubahan tidak dicatat. Daftar file (foto kendaraan, dokumentasi final) "
@@ -1213,6 +1227,41 @@ def isi_aplikasi():
             "Tabel `riwayat_aktivitas` (migration 0037) hanya bisa ditambah: trigger database menolak UPDATE/DELETE, termasuk "
             "oleh admin. Nama, role, & email pelaku serta label data disimpan sebagai salinan saat kejadian. Pencatatan "
             "lewat `backend/src/audit.js`; gagal mencatat tidak menggagalkan aksi pengguna. Riwayat baru tercatat sejak fitur dipasang."),
+        h2("3.11 Approval Booking Ruang Rapat (per booking)"),
+        *bullets(
+            "Pengganti nota dinas (migration 0049, menggantikan approval akses per akun dari migration 0046-0048 yang dihapus). "
+            "Kolom `ruang_rapat.status_approval` = menunggu / disetujui / ditolak; booking lama dianggap disetujui. Berlaku untuk **semua ruangan**, "
+            "dari dashboard maupun kiosk tamu.",
+            "**Siapa yang memutus**: Pengelola Ruang Rapat yang biro-nya (`users.ruang_satker`) sama dengan biro pemilik ruangan "
+            "(`ruang_profil.satuan_kerja`); **Admin dan Kabag** untuk semua ruangan. Ruangan Biro Umum / tanpa biro hanya diputus Admin/Kabag. "
+            "Booking yang dibuat oleh pemberi approval ruangan itu sendiri langsung disetujui (riwayat: *Disetujui otomatis*).",
+            "**Pengajuan bersaing**: yang mengunci slot hanya booking *disetujui* (booking baru yang bentrok dengan booking disetujui ditolak HTTP 409). "
+            "Beberapa pengajuan *menunggu* boleh bertumpuk di ruangan & jam yang sama; tabel Persetujuan menandainya *Bentrok N pengajuan* dan dialog Setujui "
+            "memperingatkan. Begitu satu pengajuan disetujui (manual, otomatis, atau booking disetujui dipindah jadwalnya), pengajuan lain yang bentrok "
+            "**otomatis ditolak** dengan alasan jadwal bentrok (riwayat *Otomatis: ...*, email & badge ke pemohon). Hanya tanggal yang bentrok yang ditolak; "
+            "booking rentang/multi-tanggal dipecah dan tanggal lainnya tetap menunggu. Pengajuan yang bentrok dengan booking disetujui tidak bisa disetujui (409). "
+            "**Tolak** wajib disertai alasan (HTTP 400 bila kosong); booking "
+            "yang ditolak otomatis dibatalkan (`cancelled_at` + alasan) sehingga slotnya lepas. Satu pengajuan multi-tanggal (`booking_group`) "
+            "diputus sekaligus. Bila pemohon yang bukan pemberi approval mengubah tanggal/jam/ruangan booking yang sudah disetujui, statusnya "
+            "kembali *Menunggu* (riwayat: *Jadwal diubah*); ubah agenda/PIC/surat saja tidak.",
+            "Menu **/approval-booking** (semua akun login; `/akses-ruang` dialihkan ke sini) dengan tab **Persetujuan** (pemberi approval; "
+            "kartu ringkasan Menunggu / Disetujui / Ditolak / Total, filter pil, pencarian, tombol Setujui & Tolak), **Booking Saya** "
+            "(status tiap pengajuan, umpan balik/alasan penolakan, penanda BARU, kontak PIC ruangan untuk yang masih menunggu), dan "
+            "**Riwayat Approval** (Excel, filter biro untuk Admin/Kabag). Keputusan dikirim lewat email ke pemohon bila SMTP diisi.",
+            "**Riwayat Approval** (tabel `ruang_rapat_approval`): aksi ajukan / otomatis / disetujui / ditolak / ubah / batal, dengan booking, "
+            "ruangan, biro, agenda, jadwal, pemohon (nama & email disalin; tamu ditandai *(tamu)*), pelaku, waktu, serta catatan/alasan. "
+            "Riwayat tetap ada walau booking dihapus. Tombol riwayat di tabel membuka **garis waktu** satu pengajuan.",
+            "Badge menu Approval Booking = booking menunggu yang bisa diputus + keputusan yang belum dibaca pemohon "
+            "(`ruang_rapat.approval_dilihat_at`, ditandai lewat `PUT /approval-booking/saya/dilihat` tanpa broadcast). Real-time lewat topik SSE `approval-booking`.",
+            "Tampilan publik: kalender kiosk menandai booking *Menunggu approval*; layar ruangan, landing (rapat hari ini), dan *Jadwal rapat hari ini* "
+            "hanya menampilkan booking yang sudah disetujui. Daftar *Booking Anda* di kiosk tamu menampilkan status Menunggu / Disetujui / Ditolak. "
+            "Pengingat email & dashboard hanya menghitung booking yang disetujui.",
+            "**PIC per ruangan**: di Foto & Fasilitas Ruang, Admin/Kabag (semua ruangan) dan Pengelola Ruang Rapat (ruangan biro-nya) mengisi "
+            "Nama PIC & No. HP/WhatsApp PIC (`ruang_profil.pic_nama`, `pic_hp`, migration 0047; HP format 08... / +628...). Kontak tampil dengan tombol "
+            "WhatsApp & Telepon di form booking, detail booking, dan tab Booking Saya. Hanya untuk akun login lewat `GET /ruang-info/kontak`; "
+            "tidak ikut `GET /ruang-info` publik (landing, kiosk, layar ruangan).",
+            "Aturan pemberi approval ada di `backend/src/approvalBooking.js` (dipakai booking pegawai, tamu, dan route `/api/approval-booking`); "
+            "keputusan dijalankan dalam transaksi setelah kunci ruangan."),
 
         PageBreak(),
         h1("4. Alur Proses Bisnis"),
@@ -1250,10 +1299,11 @@ def isi_aplikasi():
             ["/akun", "Akun & Akses", "Admin", "Manajemen akun"],
             ["/riwayat", "Riwayat Aktivitas", "Admin/Kabag", "Audit trail semua modul: filter, riwayat per data, unduh Excel"],
             ["/settings", "Settings", "Admin", "Mode Maintenance per menu"],
-            ["/foto-ruang", "Foto & Fasilitas Ruang", "Admin, Peng. Ruang", "Daftar ruang rapat per bagian, lokasi/lantai, foto slideshow & fasilitas"],
+            ["/foto-ruang", "Foto & Fasilitas Ruang", "Admin, Peng. Ruang", "Daftar ruang rapat per bagian, lokasi/lantai, foto slideshow & fasilitas, PIC per ruangan"],
+            ["/approval-booking", "Approval Booking", "Login", "Persetujuan booking (Pengelola Ruang Rapat biro pemilik & Admin/Kabag), Booking Saya, Riwayat Approval"],
         ]),
-        note("*Pegawai = semua peran login kecuali Pengelola Ruang Rapat (diarahkan ke /ruang-rapat; menunya hanya Jadwal Ruang Rapat "
-             "dan Foto & Fasilitas Ruang)."),
+        note("*Pegawai = semua peran login kecuali Pengelola Ruang Rapat (diarahkan ke /ruang-rapat; menunya hanya Jadwal Ruang Rapat, "
+             "Approval Booking, dan Foto & Fasilitas Ruang)."),
         h2("Komponen bersama"),
         *bullets(
             "**ProtectedRoute** & **Sidebar**: layout halaman login yang dipasang sekali (sidebar tetap di "
@@ -1285,7 +1335,7 @@ def isi_aplikasi():
           "`Authorization: Bearer <JWT>`."),
         table([24, 70, 32, 48], [
             ["Kelompok", "Metode & path", "Akses", "Fungsi"],
-            ["Auth", "POST /auth/register", "Publik", "Daftar akun karyawan (tanpa token)"],
+            ["Auth", "POST /auth/register", "Publik", "Daftar akun karyawan (tanpa token); 403 DAFTAR_TUTUP bila pendaftaran ditutup"],
             ["", "POST /auth/login", "Publik", "Login, mengembalikan JWT (ditolak bila email belum diverifikasi)"],
             ["", "POST /auth/verify-email, /auth/resend-verification", "Publik", "Pakai & kirim ulang link verifikasi email"],
             ["", "POST /auth/forgot-password, /auth/reset-password", "Publik", "Minta & pakai link reset"],
@@ -1304,7 +1354,11 @@ def isi_aplikasi():
             ["", "GET /:id/pinjam, POST /:id/pinjam; PUT/DELETE /:id/pinjam/:pinjamId; PUT /:id/pinjam/:pinjamId/kembali", "Pegawai; ubah/kembalikan/hapus: pembuat atau Admin/Kabag",
              "Peminjaman kendaraan (formulir pinjam mobil)"],
             ["Ruang Rapat", "GET /public-schedule, GET /stream (SSE)", "Publik", "Jadwal publik & sinyal real-time"],
-            ["", "GET / , GET /:id, POST /, PUT /:id, DELETE /:id", "Login", "Kelola booking"],
+            ["", "GET / , GET /:id, POST /, PUT /:id, DELETE /:id", "Login", "Kelola booking; POST menerima `dates` berupa tanggal atau { date, start, end } (jam per tanggal); booking baru berstatus menunggu kecuali dibuat pemberi approval ruangan itu"],
+            ["Approval Booking", "GET /approval-booking/kelola?status=; PUT /approval-booking/:id/keputusan", "Peng. Ruang (ruangan biro sendiri), Admin/Kabag", "Daftar pengajuan per booking_group; setujui / tolak (alasan wajib untuk tolak, email ke pemohon)"],
+            ["", "GET /approval-booking/saya; PUT /approval-booking/saya/dilihat; GET /approval-booking/jumlah", "Login", "Status booking sendiri + umpan balik; tandai dibaca; badge (menunggu + keputusan baru)"],
+            ["", "GET /approval-booking/riwayat?lingkup=saya|kelola", "Login (saya); Peng. Ruang & Admin/Kabag (kelola)", "Riwayat approval: diajukan, otomatis, disetujui, ditolak, jadwal diubah, dibatalkan + alasan & pelaku"],
+            ["Ruang Info", "GET /ruang-info/kontak", "Login", "Kontak PIC per ruangan (nama & No. HP)"],
             ["", "GET /:id/group-dates; POST /:id/cancel-dates", "Login", "Tanggal satu pengajuan; batalkan tanggal tertentu"],
             ["Tamu (Google)", "GET /auth/google, GET /auth/google/callback", "Publik", "Login Google tamu (OAuth 2.0 + PKCE)"],
             ["", "GET /guest/me, /guest/captcha, /guest/bookings; POST /guest/bookings, /guest/bookings/:id/cancel, /guest/logout; PUT /guest/bookings/:id", "Tamu (token Google 7 hari)",
@@ -1353,11 +1407,13 @@ def isi_aplikasi():
              "tanggal & jam kembali/terima (opsional); index (kendaraan_id, tanggal_pakai); ikut terhapus bersama kendaraan"],
             ["ruang_rapat", "Booking ruang rapat",
              "booking_date..end_date (CHECK end_date >= booking_date); end_time > start_time; batal = "
-             "cancelled_at terisi + cancel_reason (tidak dihapus); guest_id terisi bila diajukan tamu; cancelled_by_guest_id bila dibatalkan tamu"],
+             "cancelled_at terisi + cancel_reason (tidak dihapus); guest_id terisi bila diajukan tamu; cancelled_by_guest_id bila dibatalkan tamu; "
+             "status_approval CHECK menunggu/disetujui/ditolak + approval_catatan, approval_oleh, approval_at, approval_dilihat_at (migration 0049)"],
             ["guest_accounts", "Akun tamu (login Google)",
              "google_sub unik; is_blocked (blokir admin); token_version untuk mencabut sesi"],
             ["ruang_foto", "Foto slideshow ruang rapat", "room + sort_order (urutan, 0 = sampul); file di uploads/ruang-foto/"],
-            ["ruang_profil", "Daftar ruang rapat (yang bisa dibooking)", "room = PK; satuan_kerja (bagian), kapasitas, link_foto, sort_order, tema (\"palet/motif\" layar ruangan); fasilitas JSONB [{ icon, label }]; maintenance, maintenance_ket, maintenance_at, maintenance_mulai & maintenance_sampai (ruangan diblokir sementara; periode NULL = sampai dibuka lagi)"],
+            ["ruang_profil", "Daftar ruang rapat (yang bisa dibooking)", "room = PK; satuan_kerja (bagian), kapasitas, link_foto, sort_order, tema (\"palet/motif\" layar ruangan); fasilitas JSONB [{ icon, label }]; maintenance, maintenance_ket, maintenance_at, maintenance_mulai & maintenance_sampai (ruangan diblokir sementara; periode NULL = sampai dibuka lagi); pic_nama & pic_hp (kontak PIC ruangan, migration 0047, hanya untuk akun login)"],
+            ["ruang_rapat_approval", "Riwayat approval booking ruang rapat", "aksi CHECK ajukan/otomatis/disetujui/ditolak/ubah/batal; booking_id, pemohon_id, oleh_id SET NULL (riwayat tidak ikut terhapus); booking_group, room, satuan_kerja, agenda, jadwal; salinan nama/email pemohon & nama pelaku; catatan (migration 0049)"],
             ["maintenance_mode", "Status maintenance per menu", "menu_key unik"],
         ]),
 
@@ -1383,7 +1439,7 @@ def isi_aplikasi():
              "tidak beririsan dengan peminjaman lain; tanggal & jam dikembalikan/diterima bebas dipilih (hanya dicek valid). Di modal Detail: mengosongkan tanggal & keluar dari status Servis tanpa "
              "riwayat service minta konfirmasi."],
             ["Ruang Rapat", "Jam selesai > jam mulai; rentang maks. 90 hari; tidak boleh beririsan tanggal+jam "
-             "di ruangan yang sama; Nama & No. HP PIC serta nota dinas PDF wajib (kecuali Admin/Kabag), nama PIC harus berisi huruf (\"-\" saja ditolak); No. HP PIC format 08... / +628... (sama dengan Daftar Akun; nilai lama seperti \"-\" tetap diterima selama tidak diubah); nomor surat maks. 100 karakter; nama file surat maks. 255 "
+             "di ruangan yang sama (per tanggal dengan jamnya sendiri bila jam berbeda tiap tanggal); booking baru menunggu approval pengelola biro pemilik ruangan atau Admin/Kabag (yang mengunci slot hanya booking disetujui); Nama & No. HP PIC wajib (kecuali Admin/Kabag), nota dinas tidak wajib, nama PIC harus berisi huruf (\"-\" saja ditolak); No. HP PIC format 08... / +628... (sama dengan Daftar Akun; nilai lama seperti \"-\" tetap diterima selama tidak diubah); nomor surat maks. 100 karakter; nama file surat maks. 255 "
              "karakter."],
             ["Berkas", "Hanya PDF/JPG/PNG/WebP/DOC/DOCX/XLS/XLSX; isi dicek magic number di server & browser; "
              "surat rapat maks. 8 MB, dokumen lain maks. 12 MB; nama berkas disanitasi."],

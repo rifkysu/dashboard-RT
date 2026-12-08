@@ -12,6 +12,8 @@ import { prosesFoto } from '../utils/prosesFoto';
 import { judulRuang, slugRuang } from '../utils/ruang';
 import { PALET, MOTIF, temaRuang } from '../utils/temaRuang';
 import DateInput from '../components/ui/date-input';
+import useKontakRuang from '../hooks/useKontakRuang';
+import KontakPicRuang from '../components/KontakPicRuang';
 
 // Menu Admin/Kabag: kelola daftar ruang rapat per bagian (satuan kerja) -- tambah, ubah detail, hapus --
 // serta foto (slideshow) & fasilitas tiap ruangan. Ruangan baru langsung bisa dibooking dan tampil di
@@ -337,6 +339,7 @@ export default function FotoRuang() {
                 {[data.satuan_kerja, data.lokasi, data.kapasitas && `${data.kapasitas} kursi`]
                   .filter(Boolean)
                   .join(' · ')}
+                <KontakPicRuang room={room} compact className="mt-1" />
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -681,7 +684,10 @@ function MaintenancePanel({ room, data, memuat, reload }) {
 // Detail ruangan: nama, satuan kerja (bagian), lokasi/lantai, kapasitas, link dokumentasi foto, dan tema layar ruangan.
 function DetailPanel({ room, data, terpakai, temaLain, memuat, onSaved, kunciSatker }) {
   const { toast, alert, confirm } = useFeedback();
+  const { kontak, reload: reloadKontak } = useKontakRuang();
   const awal = {
+    pic_nama: kontak[room]?.pic_nama || '',
+    pic_hp: kontak[room]?.pic_hp || '',
     nama: room,
     satuan_kerja: data.satuan_kerja || '',
     kapasitas: data.kapasitas ?? '',
@@ -731,7 +737,10 @@ function DetailPanel({ room, data, terpakai, temaLain, memuat, onSaved, kunciSat
         lokasi: form.lokasi,
         link_foto: form.link_foto,
         tema: form.tema,
+        pic_nama: form.pic_nama,
+        pic_hp: form.pic_hp,
       });
+      reloadKontak();
       toast('Detail ruangan disimpan.');
       await onSaved(r.data?.data?.room || room, form.satuan_kerja.trim().replace(/\s+/g, ' '));
     } catch (err) {
@@ -818,6 +827,7 @@ function DetailPanel({ room, data, terpakai, temaLain, memuat, onSaved, kunciSat
           />
         </label>
       </div>
+      <PicRuangFields form={form} set={set} />
       <PilihTema
         room={form.nama.trim() || room}
         satker={form.satuan_kerja}
@@ -853,6 +863,48 @@ function DetailPanel({ room, data, terpakai, temaLain, memuat, onSaved, kunciSat
         </div>
       </div>
     </form>
+  );
+}
+
+// Kontak PIC ruangan (opsional): tampil di form booking, detail booking, dan menu Approval Booking untuk akun
+// login (tidak di layar publik), lengkap dengan tombol WhatsApp/telepon.
+function PicRuangFields({ form, set, className = 'mt-4' }) {
+  return (
+    <div className={`${className} rounded-xl border border-sky-200 bg-sky-50/60 px-4 py-3`}>
+      <div className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+        <span className="material-symbols-outlined text-[16px] text-sky-700">support_agent</span>
+        PIC ruangan <span className="font-normal text-slate-500">(opsional)</span>
+      </div>
+      <p className="text-[11px] text-slate-500 mt-0.5">
+        Orang yang bisa dihubungi pemesan soal ruangan ini. Nomor tampil untuk pegawai yang login
+        (dengan tombol WhatsApp), tidak di layar publik.
+      </p>
+      <div className="mt-2 grid sm:grid-cols-2 gap-3">
+        <label className="block">
+          <span className="block text-xs font-semibold text-slate-700 mb-1">Nama PIC</span>
+          <input
+            value={form.pic_nama}
+            onChange={set('pic_nama')}
+            maxLength={150}
+            placeholder="mis. Andi Saputra"
+            className={inputCls}
+          />
+        </label>
+        <label className="block">
+          <span className="block text-xs font-semibold text-slate-700 mb-1">No. HP / WhatsApp PIC</span>
+          <input
+            value={form.pic_hp}
+            onChange={(e) =>
+              set('pic_hp')({ target: { value: e.target.value.replace(/[^0-9+ -]/g, '') } })
+            }
+            maxLength={30}
+            inputMode="tel"
+            placeholder="mis. 081234567890"
+            className={inputCls}
+          />
+        </label>
+      </div>
+    </div>
   );
 }
 
@@ -1087,6 +1139,8 @@ function TambahRuangDialog({ terpakai, bagianAwal, onClose, onDone, kunciSatker 
     lokasi: '',
     link_foto: '',
     fasilitas: '',
+    pic_nama: '',
+    pic_hp: '',
   });
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -1128,6 +1182,8 @@ function TambahRuangDialog({ terpakai, bagianAwal, onClose, onDone, kunciSatker 
         lokasi: form.lokasi,
         link_foto: form.link_foto,
         fasilitas,
+        pic_nama: form.pic_nama,
+        pic_hp: form.pic_hp,
       });
       await onDone(r.data.data.room, r.data.data.satuan_kerja);
     } catch (err) {
@@ -1282,6 +1338,7 @@ function TambahRuangDialog({ terpakai, bagianAwal, onClose, onDone, kunciSatker 
               ))}
             </ul>
           )}
+          <PicRuangFields form={form} set={set} className="sm:col-span-2 -mt-1" />
         </div>
         <div className="px-5 py-4 border-t border-slate-200 flex justify-end gap-2 bg-slate-50">
           <button
