@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 LOGO = os.path.join(ROOT, "frontend", "public", "logo-kemnaker.png")
 
-TANGGAL = "8 Desember 2026"
+TANGGAL = "9 Desember 2026"
 SISTEM = "Sistem Layanan Biro Umum & Rumah Tangga"
 
 PW, PH = A4
@@ -1021,11 +1021,14 @@ def isi_aplikasi():
             "biasanya keluar lewat satu IP."),
         h2("3.3 Dashboard"),
         *bullets(
-            "Panel sapaan bergradasi biru dinas berisi tanggal, jam berjalan, dan ringkasan singkat (jumlah hal "
-            "yang perlu ditindaklanjuti dan ruang rapat kosong).",
+            "**Tampilan bergaya Hummingbird UI** (sejak 9 Des 2026, `frontend/src/hb-dashboard.css`, kelas `hb-*`): kartu putih "
+            "bersudut lembut dengan garis tipis abu kebiruan, badge & ikon berwarna lembut, tombol bulat. Hummingbird asli butuh "
+            "Tailwind v4, jadi gayanya ditiru tanpa paket tambahan dan hanya berlaku di halaman Dashboard; tema gelap ikut lewat variabel warna.",
+            "Header berisi tanggal, sapaan, badge ringkasan (jumlah hal yang perlu ditindaklanjuti dan ruang rapat kosong), "
+            "jam berjalan, dan tombol **Refresh**.",
             "Kartu ringkasan hal yang perlu ditindaklanjuti: permintaan Pending dan On Progress (gabungan "
-            "Pemeliharaan + Pengadaan), pajak kendaraan perlu tindakan (belum bayar + jatuh tempo H-14), dan "
-            "jumlah ruang rapat kosong saat ini.",
+            "Pemeliharaan + Pengadaan, dengan bilah porsi dari total permintaan), pajak kendaraan perlu tindakan (belum bayar + jatuh tempo H-14), dan "
+            "jumlah ruang rapat kosong saat ini (dengan bilah porsi dari total ruang).",
             "Kartu modul Pemeliharaan & Pengadaan menampilkan komposisi status dalam diagram donat (Pending / "
             "On Progress / Selesai beserta persentasenya); kartu Kendaraan menampilkan jumlah belum bayar pajak dan peringatan pajak H-14.",
             "Warna dipakai konsisten hanya untuk status: merah = Pending, kuning = On Progress, hijau = Selesai.",
@@ -1088,7 +1091,7 @@ def isi_aplikasi():
             "dikelompokkan per **bagian / satuan kerja**: Biro Umum (Biro Umum, Setjen II, Tri Dharma, Serbaguna, Graha Kemnaker, Galeri Kemnaker), "
             "Biro Keuangan dan BMN, Biro Perencanaan, Politeknik Ketenagakerjaan, Biro Hubungan Masyarakat, Biro Kerja Sama, "
             "Biro Organisasi dan SDM Aparatur, PPSDM Ketenagakerjaan, dan Pusat Pasar Kerja.",
-            "**Hak ubah booking**: booking hanya bisa diedit, dikelola suratnya, dan dibatalkan (seluruh/sebagian) oleh **akun yang membuatnya**; "
+            "**Hak ubah booking**: booking hanya bisa diedit dan dibatalkan (seluruh/sebagian) oleh **akun yang membuatnya**; "
             "Admin/Kabag boleh semua booking. Booking buatan orang lain tetap terlihat (detail saja, dengan keterangan terkunci) dan "
             "server menolak perubahan (HTTP 403). Booking tamu Google & data lama tanpa pembuat hanya bisa dikelola Admin/Kabag.",
             "**Isian wajib form booking pegawai per peran**: semua peran selain Admin/Kabag (Karyawan, PIC, Pengelola Ruang Rapat) "
@@ -1096,13 +1099,22 @@ def isi_aplikasi():
             "(PIC kosong disimpan \"-\"; No. HP yang diisi tetap harus valid).",
             "**Nota dinas tidak lagi wajib** (sejak 8 Des 2026) dan diganti **approval per booking** (3.11): setiap booking baru "
             "(pegawai maupun tamu) berstatus *Menunggu approval* sampai diputus pengelola ruang rapat biro pemilik ruangan atau Admin/Kabag. "
-            "Booking yang menunggu **belum mengunci slot**: beberapa pengajuan boleh menunggu di ruangan & jam yang sama; kartunya di kalender bergaris putus-putus dengan label *Menunggu approval*, "
+            "Booking yang menunggu **belum mengunci slot**: beberapa pengajuan boleh menunggu di ruangan & jam yang sama. "
+            "**Warna kartu di kalender mengikuti status approval** (sejak 9 Des 2026, berlaku juga di kiosk & landing): "
+            "**merah** = *Menunggu Approval*, **hijau** = *Disetujui*; label status surat tidak lagi ditampilkan di tabel. "
+            "Menyetujui satu pengajuan otomatis menolak pengajuan lain di ruangan & jam yang sama, sehingga hilang dari tabel. "
             "detail booking menampilkan status & pemutusnya. Booking yang ditolak otomatis dibatalkan (label *Ditolak* + alasan saat "
-            "*Tampilkan yang dibatalkan* aktif). Surat tetap bisa diunggah (opsional) lewat tab Surat.",
+            "*Tampilkan yang dibatalkan* aktif). **Tab Surat di detail booking dihapus** (9 Des 2026): file surat tidak lagi diunggah lewat aplikasi; surat lama tetap tersimpan dan masih bisa diunduh lewat *Export Surat (ZIP)*.",
             "Tombol **Bagian** di atas kalender memilih bagian yang ditampilkan (default bagian pertama, ada *Semua bagian*); "
             "pilihan ruangan di form booking pegawai & tamu dikelompokkan per bagian. Backend menolak booking ke ruangan yang tidak ada di daftar.",
+            "**Form booking pegawai berbentuk kartu** (sejak 9 Des 2026, `frontend/src/components/RuangKartu.jsx`): tombol *Booking Ruang Rapat* "
+            "membuka dua langkah: (1) **pilih ruangan** dari kartu bergambar (foto sampul, lokasi, kapasitas, fasilitas, label *Tersedia* / *Maintenance*), "
+            "bisa difilter per biro & dicari; ruangan yang maintenance tanpa periode tidak bisa dipilih; (2) **isi form** (agenda, PIC, tanggal, jam) dengan "
+            "kartu ruangan terpilih di atasnya dan tombol *Ganti ruangan*. Klik sel kosong di kalender langsung ke langkah 2. "
+            "Detail booking menampilkan **foto besar ruangan** (banner berisi nama, biro, lokasi, kapasitas, status approval, tombol slideshow foto). "
+            "Aturan bentrok, maintenance, dan approval tetap dicek backend seperti biasa.",
             "Kartu ringkasan: booking hari ini, sedang berlangsung, ruang kosong sekarang, dan booking mendatang "
-            "yang belum ada surat (dihitung dari bulan yang sedang ditampilkan).",
+            "yang masih menunggu approval (dihitung dari bulan yang sedang ditampilkan).",
             "Grid jadwal: **nama ruangan horizontal** (kolom) dan **tanggal vertikal** (baris, dikelompokkan "
             "per bulan); header ruangan & kolom tanggal menempel saat digulir; penanda hari ini, hari libur "
             "nasional, cuti bersama, dan akhir pekan.",
@@ -1127,8 +1139,7 @@ def isi_aplikasi():
             "Cancel. Booking batal tidak tampil di jadwal, dashboard, dan export, serta diabaikan saat cek bentrok.",
             "Toggle **Tampilkan yang dibatalkan** di menu Ruang Rapat: booking batal tampil abu-abu & dicoret; "
             "klik untuk melihat alasan, siapa yang membatalkan, dan waktunya (`GET /ruang-rapat?include_cancelled=1`).",
-            "Status surat **otomatis**: ada file surat = Diterima (hijau), tidak ada = Belum Ada Surat (merah); "
-            "unggah/hapus surat, nomor surat, export Excel, "
+            "Nomor surat (opsional), export Excel, "
             "\"Terakhir diedit oleh\", pembaruan real-time (SSE).",
             "Export Excel (.xlsx, Webix) per hari (booking multi-hari dipecah satu baris per tanggal) dengan kolom Tanggal, "
             "Ruang Rapat, Nama Rapat, PIC, Nomor Surat.",
@@ -1151,8 +1162,11 @@ def isi_aplikasi():
             "+ pesan admin) dan menolak booking/pembatalan tamu Google (503); Admin/Kabag yang login tetap bisa "
             "membuka kiosk dengan banner pemberitahuan. Layar per ruangan /ruang tidak terpengaruh.",
             "Berlaku real-time lewat SSE; API menolak akses dengan HTTP 503 kecuali untuk admin.",
-            "Halaman Profil menampilkan kartu identitas (avatar inisial, peran) dan informasi akun: nama, email, "
-            "No. HP, unit kerja, metode login, tanggal terdaftar. Tombol **Edit** mengubah nama lengkap & No. HP "
+            "Halaman Profil (gaya Hummingbird UI sejak 9 Des 2026) menampilkan banner + avatar inisial, nama, email, tanggal terdaftar, "
+            "unit kerja, peran; 3 kartu angka akun sendiri (Pemeliharaan & Pengadaan diajukan + yang selesai, pengajuan booking ruang rapat); "
+            "tab **Informasi Akun** (nama, email, No. HP, unit kerja, metode login, tanggal terdaftar) dan **Booking Mendatang** (maks. 3, dengan status approval); "
+            "kolom kanan grafik **Aktivitas Anda** 7 hari dan heatmap **Riwayat Aktivitas** 13 minggu dari tabel riwayat aktivitas "
+            "(`GET /auth/me/ringkasan`, hanya data akun sendiri). Tombol **Edit profil** mengubah nama lengkap & No. HP "
             "akun sendiri (validasi sama dengan Daftar Akun) dan langsung tersimpan ke database; email, peran, "
             "dan unit kerja tetap tidak bisa diubah sendiri."),
         h2("3.8 Akun & Akses (Admin)"),
@@ -1341,6 +1355,7 @@ def isi_aplikasi():
             ["", "POST /auth/forgot-password, /auth/reset-password", "Publik", "Minta & pakai link reset"],
             ["", "POST /auth/logout", "Login", "Cabut token (token_version naik)"],
             ["", "GET /auth/me", "Login", "Profil sesi"],
+            ["", "GET /auth/me/ringkasan", "Login", "Angka, aktivitas 13 minggu & booking mendatang akun sendiri (halaman Profil)"],
             ["", "PUT /auth/me", "Login", "Ubah nama & No. HP akun sendiri"],
             ["Dashboard", "GET /dashboard/summary, /dashboard/activities", "Login", "Ringkasan KPI & aktivitas"],
             ["Pemeliharaan", "GET / , GET /:id, POST /", "Login", "Daftar, detail, ajukan"],

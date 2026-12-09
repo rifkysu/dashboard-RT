@@ -16,23 +16,17 @@ const fallback = {
   ruang_rapat: { jam: '', kosong_sekarang: 0, total_ruang: 0, rooms: [] },
 };
 
+// Tampilan bergaya Hummingbird UI (kelas hb-* di src/hb-dashboard.css).
 // Warna hanya dipakai untuk arti status, sama dengan halaman Pemeliharaan/Pengadaan:
 // merah = perlu tindakan (Pending), kuning = berjalan (On Progress), hijau = beres (Selesai).
 const TONE = {
-  red: { chip: 'bg-red-50 text-red-700', bar: 'bg-red-500', text: 'text-red-700' },
-  amber: { chip: 'bg-amber-50 text-amber-700', bar: 'bg-amber-400', text: 'text-amber-700' },
-  emerald: {
-    chip: 'bg-emerald-50 text-emerald-700',
-    bar: 'bg-emerald-500',
-    text: 'text-emerald-700',
-  },
-  slate: { chip: 'bg-slate-100 text-slate-600', bar: 'bg-slate-300', text: 'text-slate-600' },
+  red: 'hb-tone-danger',
+  amber: 'hb-tone-warning',
+  emerald: 'hb-tone-success',
+  slate: 'hb-tone-neutral',
+  blue: 'hb-tone-primary',
 };
-const statusBadge = {
-  pending: 'bg-red-50 text-red-700 border border-red-200',
-  on_progress: 'bg-amber-50 text-amber-700 border border-amber-200',
-  selesai: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-};
+const statusTone = { pending: 'red', on_progress: 'amber', selesai: 'emerald' };
 const statusLabel = { pending: 'Pending', on_progress: 'On Progress', selesai: 'Selesai' };
 
 const sapaan = () => {
@@ -73,47 +67,50 @@ function LiveClock() {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="dash-clock">
-      <span className="material-symbols-outlined text-[18px]">schedule</span>
-      <span className="font-display text-2xl font-extrabold tabular-nums leading-none">
-        {fmtJam(now)}
-      </span>
+    <div className="hb-clock">
+      <span className="material-symbols-outlined text-[18px] hb-subtle">schedule</span>
+      <span className="text-lg font-bold tabular-nums leading-none">{fmtJam(now)}</span>
     </div>
   );
 }
 
 // Kartu ringkasan. `value` null = data belum pernah termuat, tampil "–" (bukan 0).
-function StatCard({ icon, value, label, hint, tone, to, delay = 0 }) {
+// `pct` (0-100, opsional) = bilah kemajuan di bawah angka.
+function StatCard({ icon, value, label, hint, tone, to, pct, delay = 0 }) {
   const navigate = useNavigate();
   const Tag = to ? 'button' : 'div';
   const active = Boolean(value);
-  const t = TONE[active ? tone : 'slate'];
   return (
     <Tag
       onClick={to ? () => navigate(to) : undefined}
       style={{ '--dash-delay': `${delay}ms` }}
-      className={`dash-stat dash-rise group text-left bg-white border border-slate-200 rounded-xl p-4 flex items-start gap-3.5 ${to ? 'dash-lift' : ''}`}
+      className={`hb-card hb-rise ${to ? 'hb-card-action' : ''} ${TONE[active ? tone : 'slate']} text-left flex flex-col p-5`}
     >
-      <span className={`dash-stat-bar ${t.bar}`}></span>
-      <span className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center ${t.chip}`}>
-        <span className="material-symbols-outlined text-[22px]">{icon}</span>
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-600">
-          {label}
-          {to && (
-            <span className="material-symbols-outlined text-[16px] text-slate-400 transition-transform group-hover:translate-x-0.5">
-              arrow_forward
-            </span>
-          )}
+      <div className="flex items-start justify-between gap-3 w-full">
+        <div className="min-w-0">
+          <div className="text-[13px] font-semibold hb-muted">{label}</div>
+          <div className="mt-2 text-[32px] font-bold leading-none tabular-nums hb-text">
+            {value ?? '–'}
+          </div>
+        </div>
+        <span className="hb-icon hb-icon-lg">
+          <span className="material-symbols-outlined text-[24px]">{icon}</span>
         </span>
-        <span
-          className={`block mt-1 font-display text-[30px] font-extrabold leading-none tabular-nums ${active ? t.text : 'text-slate-900'}`}
-        >
-          {value ?? '–'}
-        </span>
-        {hint && <span className="block text-[11px] text-slate-500 mt-1.5 leading-4">{hint}</span>}
-      </span>
+      </div>
+      {pct != null && (
+        <div className="hb-progress mt-4 w-full" aria-hidden="true">
+          <span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+        </div>
+      )}
+      {hint && <div className="mt-3 text-xs leading-4 hb-subtle">{hint}</div>}
+      {to && (
+        <div className="mt-auto pt-4 w-full">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold hb-tone-primary hb-ink">
+            Lihat detail
+            <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+          </span>
+        </div>
+      )}
     </Tag>
   );
 }
@@ -135,37 +132,35 @@ function ModuleCard({ icon, title, desc, badge, badgeTone = 'slate', to, delay =
         }
       }}
       style={{ '--dash-delay': `${delay}ms` }}
-      className="dash-module dash-rise dash-lift text-left group bg-white border border-slate-200 rounded-xl p-5 flex flex-col cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dinas"
+      className="hb-card hb-card-action hb-rise group text-left flex flex-col"
     >
-      <div className="flex justify-between items-start gap-3">
-        <span className="dash-module-icon">
-          <span className="material-symbols-outlined text-[22px]">{icon}</span>
-        </span>
-        {badge && (
-          <span
-            className={`text-[11px] font-bold px-2 py-1 rounded-md whitespace-nowrap ${TONE[badgeTone].chip}`}
-          >
-            {badge}
+      <div className="hb-card-header">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="hb-icon hb-icon-sm hb-tone-primary">
+            <span className="material-symbols-outlined text-[20px]">{icon}</span>
           </span>
-        )}
+          <h2 className="hb-card-title truncate">{title}</h2>
+        </div>
+        {badge && <span className={`hb-badge hb-badge-sm ${TONE[badgeTone]}`}>{badge}</span>}
       </div>
-      <h2 className="mt-3.5 text-base font-bold text-slate-900">{title}</h2>
-      <p className="text-xs text-slate-500 mt-0.5 leading-5">{desc}</p>
-      {children}
-      <div className="mt-auto pt-4">
-        <div className="dash-module-cta">
+      <div className="hb-card-body flex-1 flex flex-col">
+        <p className="text-[13px] leading-5 hb-muted">{desc}</p>
+        {children}
+      </div>
+      <div className="hb-card-footer">
+        <span className="flex items-center justify-between text-[13px] font-semibold hb-tone-primary hb-ink">
           Buka {title}
-          <span className="material-symbols-outlined text-[16px] transition-transform group-hover:translate-x-1">
+          <span className="material-symbols-outlined text-[18px] transition-transform group-hover:translate-x-1">
             arrow_forward
           </span>
-        </div>
+        </span>
       </div>
     </div>
   );
 }
 
 // Komposisi status permintaan: cincin donat + jumlah & persentase tiap status.
-const RING = { red: '#ef4444', amber: '#f59e0b', emerald: '#10b981' };
+const RING = { red: 'var(--hb-danger)', amber: 'var(--hb-warning)', emerald: 'var(--hb-success)' };
 function StatusMix({ data }) {
   const parts = [
     { k: 'pending', n: data.pending, tone: 'red' },
@@ -180,7 +175,7 @@ function StatusMix({ data }) {
     <div className="mt-4 flex items-center gap-4">
       <div className="relative w-[76px] h-[76px] shrink-0">
         <svg viewBox="0 0 76 76" className="w-full h-full -rotate-90" aria-hidden="true">
-          <circle cx="38" cy="38" r={R} fill="none" strokeWidth="9" className="dash-ring-track" />
+          <circle cx="38" cy="38" r={R} fill="none" strokeWidth="9" className="hb-ring-track" />
           {total > 0 &&
             parts.map((p) => {
               if (!p.n) return null;
@@ -192,11 +187,11 @@ function StatusMix({ data }) {
                   cy="38"
                   r={R}
                   fill="none"
-                  stroke={RING[p.tone]}
+                  style={{ stroke: RING[p.tone] }}
                   strokeWidth="9"
                   strokeDasharray={`${len} ${C - len}`}
                   strokeDashoffset={-offset}
-                  className="dash-ring-seg"
+                  className="hb-ring-seg"
                 />
               );
               offset += len;
@@ -204,19 +199,17 @@ function StatusMix({ data }) {
             })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-display text-lg font-extrabold leading-none tabular-nums text-slate-900">
-            {total}
-          </span>
-          <span className="text-[10.5px] font-semibold text-slate-500 mt-0.5">total</span>
+          <span className="text-lg font-bold leading-none tabular-nums hb-text">{total}</span>
+          <span className="text-[10.5px] font-semibold mt-0.5 hb-subtle">total</span>
         </div>
       </div>
-      <ul className="flex-1 min-w-0 space-y-1.5 text-[11px]">
+      <ul className="flex-1 min-w-0 space-y-1.5 text-xs">
         {parts.map((p) => (
           <li key={p.k} className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full shrink-0 ${TONE[p.tone].bar}`}></span>
-            <span className="text-slate-600 flex-1 truncate">{statusLabel[p.k]}</span>
-            <b className="text-slate-900 tabular-nums">{p.n}</b>
-            <span className="w-8 text-right text-slate-400 tabular-nums">
+            <span className={`hb-dot ${TONE[p.tone]}`}></span>
+            <span className="flex-1 truncate hb-muted">{statusLabel[p.k]}</span>
+            <b className="tabular-nums hb-text">{p.n}</b>
+            <span className="w-8 text-right tabular-nums hb-subtle">
               {total ? Math.round((p.n / total) * 100) : 0}%
             </span>
           </li>
@@ -230,31 +223,30 @@ function StatusMix({ data }) {
 function PajakSegera({ list }) {
   if (!list.length) {
     return (
-      <div className="mt-3 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-2.5 py-1.5">
-        ✓ Tidak ada pajak jatuh tempo 2 minggu ke depan
+      <div className="mt-4 hb-alert hb-tone-success !py-2 !px-3 text-xs font-semibold">
+        <span className="material-symbols-outlined text-[16px]">check_circle</span>
+        Tidak ada pajak jatuh tempo 2 minggu ke depan
       </div>
     );
   }
   return (
-    <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2">
-      <div className="text-[11px] font-bold text-amber-800 flex items-center gap-1">
-        <span className="material-symbols-outlined text-[14px]">schedule</span>
+    <div className="mt-4">
+      <div className="flex items-center gap-1.5 text-xs font-bold hb-tone-warning hb-ink">
+        <span className="material-symbols-outlined text-[16px]">schedule</span>
         {list.length} pajak jatuh tempo ≤ 2 minggu
       </div>
-      <ul className="mt-1.5 space-y-1">
+      <ul className="mt-2 hb-inset hb-list">
         {list.slice(0, 3).map((k) => (
-          <li key={k.id} className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="font-semibold text-slate-700 truncate">{k.plate}</span>
-            <span
-              className={`shrink-0 font-bold ${k.sisa_hari <= 3 ? 'text-red-600' : 'text-amber-700'}`}
-            >
+          <li key={k.id} className="flex items-center justify-between gap-2 text-xs px-3 py-2">
+            <span className="font-semibold truncate hb-text">{k.plate}</span>
+            <span className={`hb-badge hb-badge-sm ${k.sisa_hari <= 3 ? TONE.red : TONE.amber}`}>
               {k.sisa_hari === 0 ? 'Hari ini' : `H-${k.sisa_hari}`} · {fmtShort(k.waktu_pajak)}
             </span>
           </li>
         ))}
       </ul>
       {list.length > 3 && (
-        <div className="mt-1 text-[11px] text-amber-700">+{list.length - 3} kendaraan lainnya</div>
+        <div className="mt-1.5 text-xs hb-subtle">+{list.length - 3} kendaraan lainnya</div>
       )}
     </div>
   );
@@ -264,11 +256,11 @@ function PajakSegera({ list }) {
 function RuangStatus({ info }) {
   if (!info.rooms.length) return null;
   return (
-    <ul className="mt-3 rounded-lg border border-slate-200 divide-y divide-slate-100 max-h-64 overflow-y-auto">
+    <ul className="mt-4 hb-inset hb-list max-h-64 overflow-y-auto">
       {info.rooms.map((r) => (
         <li
           key={r.room}
-          className="flex items-center justify-between gap-2 text-[11px] px-2.5 py-1.5"
+          className="flex items-center justify-between gap-2 text-xs px-3 py-2"
           title={
             r.maintenance
               ? `Maintenance${r.maintenance_ket ? `: ${r.maintenance_ket}` : ''}`
@@ -285,11 +277,11 @@ function RuangStatus({ info }) {
           >
             <RuangThumb
               room={r.room}
-              className="w-7 h-7 rounded-md ring-1 ring-black/5 transition group-hover:ring-kuningan/60"
-              iconClass="text-[14px]"
+              className="w-8 h-8 rounded-full ring-1 ring-black/5"
+              iconClass="text-[15px]"
             />
             <span
-              className="font-semibold text-slate-700 line-clamp-2 leading-snug group-hover:text-dinas group-hover:underline"
+              className="font-semibold line-clamp-2 leading-snug hb-text group-hover:underline"
               title={judulRuang(r.room)}
             >
               {judulRuang(r.room)}
@@ -297,15 +289,15 @@ function RuangStatus({ info }) {
           </RuangFotoButton>
           {r.maintenance ? (
             <span
-              className="shrink-0 inline-flex items-center gap-1 font-bold text-amber-700"
+              className={`hb-badge hb-badge-sm ${TONE.amber}`}
               title={r.maintenance_ket || undefined}
             >
               <span className="material-symbols-outlined text-[13px]">construction</span>Maintenance
             </span>
           ) : r.dipakai ? (
-            <span className="shrink-0 font-bold text-red-600">Dipakai s/d {r.sampai}</span>
+            <span className={`hb-badge hb-badge-sm ${TONE.red}`}>Dipakai s/d {r.sampai}</span>
           ) : (
-            <span className="shrink-0 font-bold text-emerald-700">
+            <span className={`hb-badge hb-badge-sm ${TONE.emerald}`}>
               Kosong{r.berikutnya ? ` s/d ${r.berikutnya}` : ''}
             </span>
           )}
@@ -355,21 +347,20 @@ const MENU_NAMA = {
 
 function TodoItem({ icon, tone, count, title, desc, cta, to }) {
   const navigate = useNavigate();
-  const t = TONE[tone];
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
-      <span className={`shrink-0 w-10 h-10 rounded-xl flex items-center justify-center ${t.chip}`}>
+    <li className={`flex items-center gap-3 px-5 py-3.5 ${TONE[tone]}`}>
+      <span className="hb-icon hb-icon-sm">
         <span className="material-symbols-outlined text-[20px]">{icon}</span>
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-bold text-slate-800">
-          <span className={`tabular-nums ${t.text}`}>{count}</span> {title}
+        <div className="text-[13px] font-semibold hb-text">
+          <span className="tabular-nums font-bold hb-ink">{count}</span> {title}
         </div>
-        <div className="text-[11px] text-slate-500 leading-4 mt-0.5">{desc}</div>
+        <div className="text-xs leading-4 mt-0.5 hb-subtle">{desc}</div>
       </div>
       <button
         onClick={() => navigate(to)}
-        className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-dinas-soft text-dinas px-3 py-1.5 text-xs font-bold hover:brightness-95"
+        className="hb-btn hb-btn-sm hb-btn-subtle hb-tone-primary shrink-0"
       >
         <span className="hidden sm:inline">{cta}</span>
         <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
@@ -450,84 +441,89 @@ function AdminPanel({ ready, pm, pg, kd }) {
   const roleNama = user?.role === 'kabag' ? 'Kepala Bagian' : 'Admin';
 
   return (
-    <section className="mb-7 dash-rise" style={{ '--dash-delay': '60ms' }}>
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+    <section className="mb-8 hb-rise" style={{ '--dash-delay': '60ms' }}>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <span className="hb-icon hb-icon-sm hb-tone-secondary">
+          <span className="material-symbols-outlined text-[20px]">admin_panel_settings</span>
+        </span>
         <div>
-          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <span className="material-symbols-outlined text-[20px] text-dinas">
-              admin_panel_settings
-            </span>
-            Panel {roleNama}
-          </h2>
-          <p className="text-[11px] text-slate-500">
-            Bagian ini hanya terlihat oleh Admin & Kepala Bagian. Mulai dari daftar "Perlu Tindakan
-            Anda" di kiri.
+          <h2 className="text-lg font-bold leading-tight">Panel {roleNama}</h2>
+          <p className="text-xs hb-subtle">
+            Hanya terlihat oleh Admin & Kepala Bagian. Mulai dari daftar "Perlu Tindakan Anda".
           </p>
         </div>
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
-        <div className="xl:col-span-3 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <span className="material-symbols-outlined text-[18px] text-amber-600">
+        <div className="xl:col-span-3 hb-card overflow-hidden">
+          <div className="hb-card-header">
+            <h3 className="hb-card-title flex items-center gap-2">
+              <span className="material-symbols-outlined text-[20px] hb-tone-warning hb-ink">
                 checklist
               </span>
               Perlu Tindakan Anda
             </h3>
             {ready && (
-              <span
-                className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${todo.length ? TONE.red.chip : TONE.emerald.chip}`}
-              >
+              <span className={`hb-badge ${todo.length ? TONE.red : TONE.emerald}`}>
                 {todo.length ? `${todo.length} hal` : 'Beres'}
               </span>
             )}
           </div>
           {!ready ? (
-            <p className="px-4 py-8 text-center text-xs text-slate-400">Memuat…</p>
+            <p className="px-5 py-10 text-center text-xs hb-subtle">Memuat…</p>
           ) : todo.length ? (
-            <ul className="divide-y divide-slate-100">
+            <ul className="hb-list">
               {todo.map(({ key, ...it }) => (
                 <TodoItem key={key} {...it} />
               ))}
             </ul>
           ) : (
-            <div className="px-4 py-8 text-center">
-              <span className="material-symbols-outlined text-[34px] text-emerald-500">
-                task_alt
+            <div className="px-5 py-10 text-center hb-tone-success">
+              <span className="hb-icon hb-icon-lg">
+                <span className="material-symbols-outlined text-[28px]">task_alt</span>
               </span>
-              <p className="mt-1 text-sm font-semibold text-slate-700">
+              <p className="mt-3 text-sm font-semibold hb-text">
                 Tidak ada yang perlu ditindaklanjuti
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs hb-subtle">
                 Semua permintaan sudah diproses dan pajak kendaraan aman.
               </p>
             </div>
           )}
         </div>
-        <div className="xl:col-span-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-3 content-start">
-          {ADMIN_MENU.map((m) => (
-            <button
-              key={m.to}
-              onClick={() => navigate(m.to)}
-              className="dash-lift group text-left bg-white border border-slate-200 rounded-xl px-4 py-3 flex items-center gap-3"
-            >
-              <span className="dash-module-icon dash-module-icon-sm relative">
-                <span className="material-symbols-outlined text-[19px]">{m.icon}</span>
-                {m.to === '/akun' && resetRequestCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center">
-                    {resetRequestCount}
-                  </span>
-                )}
+        <div className="xl:col-span-2 hb-card overflow-hidden self-start w-full">
+          <div className="hb-card-header">
+            <h3 className="hb-card-title flex items-center gap-2">
+              <span className="material-symbols-outlined text-[20px] hb-tone-primary hb-ink">
+                apps
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-bold text-slate-900">{m.title}</span>
-                <span className="block text-[11px] text-slate-500 leading-4">{m.desc}</span>
-              </span>
-              <span className="material-symbols-outlined text-[18px] text-slate-400 transition-transform group-hover:translate-x-0.5">
-                arrow_forward
-              </span>
-            </button>
-          ))}
+              Menu Admin
+            </h3>
+          </div>
+          <div className="hb-list flex flex-col">
+            {ADMIN_MENU.map((m) => (
+              <button
+                key={m.to}
+                onClick={() => navigate(m.to)}
+                className="hb-list-item-action group text-left px-5 py-3.5 flex items-center gap-3"
+              >
+                <span className="hb-icon hb-icon-sm hb-tone-primary relative">
+                  <span className="material-symbols-outlined text-[19px]">{m.icon}</span>
+                  {m.to === '/akun' && resetRequestCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center">
+                      {resetRequestCount}
+                    </span>
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-semibold hb-text">{m.title}</span>
+                  <span className="block text-xs leading-4 hb-subtle">{m.desc}</span>
+                </span>
+                <span className="material-symbols-outlined text-[18px] hb-subtle transition-transform group-hover:translate-x-0.5">
+                  chevron_right
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </section>
@@ -591,75 +587,83 @@ export default function Dashboard() {
   const modulPath = { Pemeliharaan: '/pemeliharaan', Pengadaan: '/pengadaan' };
 
   return (
-    <div className="menu-page menu-dashboard relative">
-      <div className="menu-hero dash-hero mb-6">
+    <div className="hb-dash menu-dashboard relative">
+      {/* Header halaman: tanggal, sapaan, status singkat, jam & tombol refresh */}
+      <div className="hb-rise mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <span className="menu-kicker">
+          <div className="text-xs font-semibold uppercase tracking-wider hb-subtle">
             {new Date().toLocaleDateString('id-ID', {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
               year: 'numeric',
             })}
-          </span>
-          <h1>
+          </div>
+          <h1 className="mt-1 text-[28px] font-bold leading-tight">
             {sapaan()}
-            {user?.nama_lengkap ? `, ${user.nama_lengkap.split(' ')[0]}` : ''}
+            {user?.nama_lengkap ? `, ${user.nama_lengkap.split(' ')[0]}` : ''} 👋
           </h1>
-          <p className="text-sm mt-1">
+          <p className="text-sm mt-1 hb-muted">
             Ringkasan permintaan, pajak kendaraan, dan ruang rapat hari ini.
           </p>
           {ready && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              <span className="dash-hero-chip">
-                <span
-                  className={`dash-dot ${perluTindakan ? 'bg-amber-400' : 'bg-emerald-400'}`}
-                ></span>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <span className={`hb-badge ${perluTindakan ? TONE.amber : TONE.emerald}`}>
+                <span className="hb-dot"></span>
                 {perluTindakan
                   ? `${perluTindakan} hal perlu ditindaklanjuti`
                   : 'Semua beres, tidak ada yang tertunda'}
               </span>
               {rr.total_ruang > 0 && (
-                <span className="dash-hero-chip">
-                  <span className="material-symbols-outlined text-[15px]">meeting_room</span>
+                <span className={`hb-badge ${TONE.blue}`}>
+                  <span className="material-symbols-outlined text-[14px]">meeting_room</span>
                   {rr.kosong_sekarang} dari {rr.total_ruang} ruang rapat kosong
                 </span>
               )}
             </div>
           )}
         </div>
-        <LiveClock />
+        <div className="flex items-center gap-2">
+          <LiveClock />
+          <button
+            onClick={load}
+            disabled={refreshing}
+            className="hb-btn hb-btn-primary"
+            title={loadedAt ? `Terakhir diperbarui ${fmtTime(loadedAt)}` : undefined}
+          >
+            <span
+              className={`material-symbols-outlined text-[18px] ${refreshing ? 'animate-spin' : ''}`}
+            >
+              refresh
+            </span>
+            {refreshing ? 'Memuat…' : 'Refresh'}
+          </button>
+        </div>
       </div>
 
       {summaryError && (
-        <div
-          role="alert"
-          className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-        >
+        <div role="alert" className={`hb-alert ${TONE.red} mb-5 text-sm`}>
           <span className="material-symbols-outlined text-[20px]">error</span>
           <span className="flex-1 min-w-[200px]">
             {ready
               ? `Gagal memperbarui data. Angka di bawah adalah data terakhir pukul ${fmtTime(loadedAt)}.`
               : 'Gagal memuat data dashboard. Periksa koneksi lalu coba lagi.'}
           </span>
-          <button
-            onClick={load}
-            disabled={refreshing}
-            className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-bold hover:bg-red-100 disabled:opacity-60"
-          >
+          <button onClick={load} disabled={refreshing} className="hb-btn hb-btn-sm hb-btn-outline">
             {refreshing ? 'Memuat…' : 'Coba lagi'}
           </button>
         </div>
       )}
 
       {/* Ringkasan: hal yang perlu ditindaklanjuti lebih dulu */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-7">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
         <StatCard
           delay={0}
           icon="pending_actions"
           tone="red"
           value={v(totalPending)}
           label="Permintaan Pending"
+          pct={ready && totalSemua ? (totalPending / totalSemua) * 100 : null}
           hint={
             ready ? `Pemeliharaan ${pm.pending} · Pengadaan ${pg.pending}` : 'Menunggu diproses'
           }
@@ -670,6 +674,7 @@ export default function Dashboard() {
           tone="amber"
           value={v(totalProgress)}
           label="On Progress"
+          pct={ready && totalSemua ? (totalProgress / totalSemua) * 100 : null}
           hint={ready ? `Dari ${totalSemua} total permintaan` : 'Sedang berjalan'}
         />
         <StatCard
@@ -691,6 +696,7 @@ export default function Dashboard() {
           tone="emerald"
           value={v(rr.kosong_sekarang)}
           label="Ruang Rapat Kosong"
+          pct={ready && rr.total_ruang ? (rr.kosong_sekarang / rr.total_ruang) * 100 : null}
           hint={
             ready && rr.total_ruang ? `Dari ${rr.total_ruang} ruang · pukul ${rr.jam}` : 'Saat ini'
           }
@@ -701,11 +707,9 @@ export default function Dashboard() {
       {isAdmin && <AdminPanel ready={ready} pm={pm} pg={pg} kd={kd} />}
 
       {/* Menu layanan */}
-      <div className="mb-3">
-        <h2 className="text-lg font-bold text-slate-900">Menu Layanan</h2>
-        <p className="text-[11px] text-slate-500">
-          Pilih menu untuk melihat detail dan mengelola data.
-        </p>
+      <div className="mb-4">
+        <h2 className="text-lg font-bold">Menu Layanan</h2>
+        <p className="text-xs hb-subtle">Pilih menu untuk melihat detail dan mengelola data.</p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
         <ModuleCard
@@ -760,76 +764,69 @@ export default function Dashboard() {
         </ModuleCard>
       </div>
 
-      {isAdmin && <GuestAccounts limit={5} />}
+      {/* Daftar akun tamu memakai gaya menu biasa (komponen bersama). */}
+      {isAdmin && (
+        <div className="menu-page">
+          <GuestAccounts limit={5} />
+        </div>
+      )}
 
       {/* Aktivitas terbaru */}
-      <div className="mt-7 bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-8 hb-card overflow-hidden">
+        <div className="hb-card-header flex-wrap">
           <div className="flex items-center gap-3">
-            <span className="dash-module-icon dash-module-icon-sm">
+            <span className="hb-icon hb-icon-sm hb-tone-info">
               <span className="material-symbols-outlined text-[19px]">history</span>
             </span>
             <div>
-              <h2 className="text-lg font-bold text-slate-900 leading-tight">Aktivitas Terbaru</h2>
-              <p className="text-[11px] text-slate-500">
+              <h2 className="hb-card-title">Aktivitas Terbaru</h2>
+              <p className="text-xs hb-subtle">
                 20 perubahan terakhir di Pemeliharaan dan Pengadaan · klik baris untuk membuka
                 menunya{loadedAt ? ` · diperbarui ${fmtTime(loadedAt)}` : ''}
               </p>
             </div>
           </div>
-          <button
-            onClick={load}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60"
-          >
-            <span
-              className={`material-symbols-outlined text-[16px] ${refreshing ? 'animate-spin' : ''}`}
-            >
-              refresh
-            </span>
-            {refreshing ? 'Memuat…' : 'Refresh'}
-          </button>
         </div>
         {activities.length ? (
-          <ul className="divide-y divide-slate-100">
+          <ul className="hb-list">
             {activities.map((a, i) => (
               <li
                 key={`${a.kode}-${i}`}
                 onClick={() => modulPath[a.modul] && navigate(modulPath[a.modul])}
-                className={`flex items-center gap-3.5 px-5 py-3 hover:bg-slate-50 ${modulPath[a.modul] ? 'cursor-pointer' : ''}`}
+                className={`flex items-center gap-3.5 px-5 py-3 ${modulPath[a.modul] ? 'cursor-pointer hb-list-item-action' : ''}`}
               >
-                <span className="shrink-0 w-9 h-9 rounded-full bg-dinas-soft text-dinas flex items-center justify-center">
+                <span
+                  className={`hb-icon hb-icon-sm ${a.modul === 'Pengadaan' ? 'hb-tone-secondary' : 'hb-tone-primary'}`}
+                >
                   <span className="material-symbols-outlined text-[18px]">
                     {modulIcon[a.modul] || 'description'}
                   </span>
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-semibold text-slate-800 truncate">
-                    {a.deskripsi}
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap gap-x-2">
-                    <span className="font-semibold text-slate-600">{a.modul}</span>
-                    <span className="font-mono text-slate-400">{a.kode}</span>
+                  <div className="text-[13px] font-semibold truncate hb-text">{a.deskripsi}</div>
+                  <div className="text-xs mt-0.5 flex flex-wrap gap-x-2 hb-subtle">
+                    <span className="font-semibold hb-muted">{a.modul}</span>
+                    <span className="font-mono">{a.kode}</span>
                     <span className="sm:hidden">· {a.waktu ? fmtWaktu(a.waktu) : '-'}</span>
                   </div>
                 </div>
-                <span className="hidden sm:block shrink-0 text-[11px] text-slate-500 whitespace-nowrap">
+                <span className="hidden sm:block shrink-0 text-xs whitespace-nowrap hb-subtle">
                   {a.waktu ? fmtWaktu(a.waktu) : '-'}
                 </span>
-                <span
-                  className={`shrink-0 inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${statusBadge[a.status] || statusBadge.pending}`}
-                >
+                <span className={`hb-badge hb-badge-sm ${TONE[statusTone[a.status] || 'red']}`}>
                   {statusLabel[a.status] || a.status}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <div className="px-5 py-10 text-center">
-            <span className="material-symbols-outlined text-[32px] text-slate-300">
-              {activitiesState === 'error' ? 'cloud_off' : 'inbox'}
+          <div className="px-5 py-12 text-center hb-tone-neutral">
+            <span className="hb-icon hb-icon-lg">
+              <span className="material-symbols-outlined text-[26px]">
+                {activitiesState === 'error' ? 'cloud_off' : 'inbox'}
+              </span>
             </span>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-2 text-xs hb-subtle">
               {activitiesState === 'loading'
                 ? 'Memuat aktivitas…'
                 : activitiesState === 'error'

@@ -21,6 +21,7 @@ const { signToken, hashResetToken, createResetToken, createVerifyToken } = requi
 const { isMailConfigured, sendResetPasswordEmail, sendVerifyEmail } = require('../mailer');
 const logger = require('../logger');
 const { catat, aktorAkun } = require('../audit');
+const { nowLocal } = require('../clock');
 
 const router = express.Router();
 
@@ -587,6 +588,90 @@ router.get('/me', requireAuth, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Terjadi kesalahan server.' });
+  }
+});
+
+// ---------------------------------------------------------
+// GET /api/auth/me/ringkasan -> isi halaman Profil, hanya data akun sendiri:
+//   jumlah      : permintaan Pemeliharaan & Pengadaan yang diajukan (+ yang sudah selesai), pengajuan booking
+//                 ruang rapat (satu booking_group = satu pengajuan, termasuk yang dibatalkan)
+//   aktivitas   : [{ tanggal: 'YYYY-MM-DD', n }] jumlah aksi akun ini per hari (riwayat_aktivitas),
+//                 HARI_AKTIVITAS hari terakhir menurut zona waktu kantor, hari tanpa aksi tidak dikirim
+//   booking     : maks. 3 booking ruang rapat mendatang (belum dibatalkan) milik akun ini
+// ---------------------------------------------------------
+const HARI_AKTIVITAS = 91; // 13 minggu = heatmap "3 bulan terakhir"
+router.get('/me/ringkasan', requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.user.id);
+    const hariIni = nowLocal().date;
+    const sejak = new Date(Date.now() - (HARI_AKTIVITAS + 1) * 86400000);
+    const [pmTotal, pmSelesai, pgTotal, pgSelesai, bookingRows, riwayat, mendatang] =
+      await Promise.all([
+        prisma.pemeliharaan.count({ where: { created_by: id } }),
+        prisma.pemeliharaan.count({ where: { created_by: id, status: 'selesai' } }),
+        prisma.pengadaan.count({ where: { created_by: id } }),
+        prisma.pengadaan.count({ where: { created_by: id, status: 'selesai' } }),
+        prisma.ruangRapat.findMany({
+          where: { created_by: id },
+          select: { id: true, booking_group: true },
+          take: 20000,
+        }),
+        prisma.riwayatAktivitas.findMany({
+          where: { aktor_tipe: 'pegawai', aktor_id: id, waktu: { gte: sejak } },
+          select: { waktu: true },
+          take: 20000,
+        }),
+        prisma.ruangRapat.findMany({
+          where: {
+            created_by: id,
+            cancelled_at: null,
+            end_date: { gte: new Date(`${hariIni}T00:00:00Z`) },
+          },
+          select: {
+            id: true,
+            agenda: true,
+            room: true,
+            booking_date: true,
+            end_date: true,
+            start_time: true,
+            end_time: true,
+            status_approval: true,
+          },
+          orderBy: [{ booking_date: 'asc' }, { start_time: 'asc' }],
+          take: 3,
+        }),
+      ]);
+    const perHari = new Map();
+    for (const r of riwayat) {
+      const t = nowLocal(r.waktu).date;
+      perHari.set(t, (perHari.get(t) || 0) + 1);
+    }
+    const tgl = (d) => d.toISOString().slice(0, 10);
+    const jam = (d) => d.toISOString().slice(11, 16);
+    res.json({
+      hari_ini: hariIni,
+      jumlah: {
+        pemeliharaan: pmTotal,
+        pemeliharaan_selesai: pmSelesai,
+        pengadaan: pgTotal,
+        pengadaan_selesai: pgSelesai,
+        booking: new Set(bookingRows.map((r) => r.booking_group || `id:${r.id}`)).size,
+      },
+      aktivitas: [...perHari].map(([tanggal, n]) => ({ tanggal, n })),
+      booking: mendatang.map((b) => ({
+        id: b.id,
+        agenda: b.agenda,
+        room: b.room,
+        date: tgl(b.booking_date),
+        end_date: tgl(b.end_date),
+        start: jam(b.start_time),
+        end: jam(b.end_time),
+        approval: b.status_approval,
+      })),
+    });
+  } catch (err) {
+    logger.error('GET /auth/me/ringkasan gagal', { error: err });
+    res.status(500).json({ message: 'Gagal memuat ringkasan profil.' });
   }
 });
 

@@ -93,12 +93,64 @@ const DATA = {
   'Ruang Rapat Sinergi 3 PPSDM Ketenagakerjaan': {
     foto: [['ppsdm-sinergi-3-1.jpeg', 'Meja tata letak U menghadap layar TV']],
   },
+  // Ditambahkan 9 Des 2026 dari link dokumentasi spreadsheet (Polteknaker: 1 foto per ruangan;
+  // Pusat Pasar Kerja: 4 foto pilihan dari folder Drive tiap ruangan, diperkecil ke lebar 1600 px).
+  'Ruang Rapat Siap Kerja Polteknaker': {
+    foto: [
+      [
+        'polteknaker-siap-kerja-1.jpeg',
+        'Meja rapat kayu dengan kursi jaring hitam & layar TV video conference',
+      ],
+    ],
+  },
+  'Ruang Rapat Inspirasi Polteknaker': {
+    foto: [['polteknaker-inspirasi-1.jpeg', 'Ruang rapat kecil ber-AC, meja oval & kursi biru, layar TV']],
+  },
+  'Ruang Rapat Kompetensi Polteknaker': {
+    foto: [
+      [
+        'polteknaker-kompetensi-1.jpeg',
+        'Ruangan luas dengan meja tata letak U, kursi biru, layar TV & speaker',
+      ],
+    ],
+  },
+  'Ruang Karirhub Pusat Pasar Kerja': {
+    foto: [
+      ['pasar-kerja-karirhub-1.jpeg', 'Meja rapat berlapis kain hitam menghadap layar besar'],
+      ['pasar-kerja-karirhub-2.jpeg', 'Tribun lesehan berundak dengan bantal duduk'],
+      ['pasar-kerja-karirhub-3.jpeg', 'Meja operator dengan perangkat audio & komputer'],
+      ['pasar-kerja-karirhub-4.jpeg', 'Meja tata letak U untuk rapat besar'],
+    ],
+  },
+  'Ruang Rapat Mitra': {
+    foto: [
+      ['pasar-kerja-mitra-1.jpeg', 'Meja rapat panjang dengan kursi biru & sofa tamu'],
+      ['pasar-kerja-mitra-2.jpeg', 'Sofa tamu & layar TV di ujung meja rapat'],
+      ['pasar-kerja-mitra-3.jpeg', 'Meja rapat memanjang menghadap layar TV'],
+      ['pasar-kerja-mitra-4.jpeg', 'Kursi pimpinan di ujung meja rapat'],
+    ],
+  },
+  'Ruang Rapat Pasker': {
+    foto: [
+      ['pasar-kerja-pasker-1.jpeg', 'Meja rapat dengan kursi kulit hitam & layar TV'],
+      ['pasar-kerja-pasker-2.jpeg', 'Meja rapat panjang menghadap layar presentasi'],
+      ['pasar-kerja-pasker-3.jpeg', 'Sisi pimpinan dengan bendera & lambang Garuda'],
+      ['pasar-kerja-pasker-4.jpeg', 'Meja rapat dengan deretan kursi tamu putih'],
+    ],
+  },
 };
 
 (async () => {
   try {
     ensureUploadRoot();
+    // Ruangan yang sudah diganti nama / dihapus (mis. SERBAGUNA -> AULA HARMONI) dilewati, supaya tidak
+    // muncul foto yatim yang tidak terhubung ke ruangan mana pun.
+    const ada = new Set((await prisma.ruangProfil.findMany({ select: { room: true } })).map((r) => r.room));
     for (const [room, { foto }] of Object.entries(DATA)) {
+      if (!ada.has(room)) {
+        console.log(`- ${room}: ruangan tidak ada di daftar (diganti nama/dihapus), dilewati.`);
+        continue;
+      }
       if (await prisma.ruangFoto.count({ where: { room } })) {
         console.log(`- ${room}: sudah ada foto, dilewati.`);
         continue;

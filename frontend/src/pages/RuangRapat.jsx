@@ -3,41 +3,21 @@ import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useFeedback } from '../components/Feedback';
 import { requireFields, HP_RE, normalizePhone } from '../utils/validation';
-import { detectFileMime, readFileAsDataUrl } from '../utils/fileSignature';
-import DocumentViewer from '../components/DocumentViewer';
 import { holidayLabel } from '../utils/holidays';
 import useMonthSchedule, { monthDays } from '../hooks/useMonthSchedule';
 import RoomDateGrid, { MonthFilter, monthLabel } from '../components/RoomDateGrid';
 import MultiDatePicker from '../components/MultiDatePicker';
 import MenuStats from '../components/MenuStats';
 import { RuangFotoButton, RuangPilihanInfo } from '../components/RuangFoto';
+import { RuangPilihKartu, RuangTerpilih, RuangBanner } from '../components/RuangKartu';
 import BagianTabs, { useBagian, RuangOptions } from '../components/BagianTabs';
 import useRuangInfo, { useDaftarRuang } from '../hooks/useRuangInfo';
 import { Link } from 'react-router-dom';
 import KontakPicRuang from '../components/KontakPicRuang';
 import { exportExcel, tanggalExcel } from '../utils/exportExcel';
 import DateInput from '../components/ui/date-input';
+import { WARNA_APPROVAL, warnaApproval } from '../utils/ruang';
 
-const STATUS_META = {
-  belum: {
-    label: 'Belum Ada Surat',
-    card: 'bg-red-50 border-red-300 text-red-900',
-    badge: 'bg-red-100 text-red-700 border-red-200',
-    dot: 'bg-red-500',
-  },
-  ditinjau: {
-    label: 'Surat Ditinjau',
-    card: 'bg-blue-50 border-blue-300 text-blue-900',
-    badge: 'bg-blue-100 text-blue-700 border-blue-200',
-    dot: 'bg-blue-500',
-  },
-  diterima: {
-    label: 'Surat Diterima',
-    card: 'bg-green-50 border-green-300 text-green-900',
-    badge: 'bg-green-100 text-green-700 border-green-200',
-    dot: 'bg-green-500',
-  },
-};
 const dayNames = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 // dateMode 'range' = Tanggal Mulai s/d Sampai Tanggal; 'pick' = pilih beberapa tanggal bebas (loncat-loncat) di kalender.
 // jamPerTanggal (khusus mode 'pick'): jam boleh beda tiap tanggal -> jam = { 'YYYY-MM-DD': { start, end } }.
@@ -63,8 +43,6 @@ const emptyForm = {
 const MAX_PICKED = 60;
 // Booking multi-hari berlaku tiap hari dari `date` s/d `end_date` pada jam yang sama (sama dengan batas di backend).
 const MAX_DAYS = 90;
-const MAX_FILE = 8 * 1024 * 1024;
-const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png'];
 
 function localDateISO(d = new Date()) {
   const x = new Date(d);
@@ -106,32 +84,6 @@ function jamTanggal(f, d) {
 const pakaiJamPerTanggal = (f) => f.dateMode === 'pick' && f.jamPerTanggal;
 function withStartDate(f, date) {
   return { ...f, date, end_date: f.end_date && date && f.end_date < date ? date : f.end_date };
-}
-// Baca file surat yang dipilih -> { name, data } (data URL), atau null bila ditolak (popup sudah tampil).
-async function bacaSurat(f, alert) {
-  if (f.size > MAX_FILE) {
-    alert({ title: 'File terlalu besar', message: 'Ukuran surat maksimal 8 MB.', tone: 'warning' });
-    return null;
-  }
-  // Jenis file dari isinya (magic number), bukan f.type yang bisa kosong di Windows.
-  const mime = await detectFileMime(f);
-  if (!mime) {
-    alert({
-      title: 'File ditolak',
-      message: 'File tidak terdeteksi sebagai PDF/JPG/PNG asli (kemungkinan file diubah namanya).',
-      tone: 'error',
-    });
-    return null;
-  }
-  if (!ALLOWED.includes(mime)) {
-    alert({
-      title: 'Format tidak didukung',
-      message: 'Surat harus PDF, JPG, atau PNG.',
-      tone: 'warning',
-    });
-    return null;
-  }
-  return { name: f.name, data: await readFileAsDataUrl(f) };
 }
 // Validasi data booking sebelum dikirim -> daftar pesan untuk popup.
 // oldPhone: No. HP PIC tersimpan saat edit. Booking lama banyak berisi '-' -> tidak dipaksa diganti selama tidak diubah.
@@ -216,7 +168,6 @@ export default function RuangRapat() {
   // Tanggal kartu yang diklik di kalender -> otomatis tercentang saat cancel sebagian booking multi-hari.
   const [clickedDate, setClickedDate] = useState(null),
     [cancelDatesOpen, setCancelDatesOpen] = useState(false);
-  const [viewer, setViewer] = useState({ open: false, name: '', data: '' });
   const [form, setForm] = useState(emptyForm),
     [saving, setSaving] = useState(false);
   // Daftar tidak membawa isi file surat; ambil detail lengkap saat booking dibuka.
@@ -303,11 +254,11 @@ export default function RuangRapat() {
         menunggu
           ? `Booking ${added[0].room}${dateMode === 'pick' ? ` (${dates.length} tanggal)` : ''} diajukan dan menunggu persetujuan pengelola ruangan. Pantau statusnya di menu Approval Booking.`
           : (dateMode === 'pick'
-            ? `Ruangan ${form.room} berhasil dibooking untuk ${dates.length} tanggal.`
-            : `Ruangan ${added[0].room} berhasil dibooking.`) +
-          (r.data.ditolak_otomatis
-            ? ` ${r.data.ditolak_otomatis} pengajuan lain yang menunggu di jam yang sama otomatis ditolak.`
-            : ''),
+              ? `Ruangan ${form.room} berhasil dibooking untuk ${dates.length} tanggal.`
+              : `Ruangan ${added[0].room} berhasil dibooking.`) +
+              (r.data.ditolak_otomatis
+                ? ` ${r.data.ditolak_otomatis} pengajuan lain yang menunggu di jam yang sama otomatis ditolak.`
+                : ''),
       );
     } catch (e) {
       alert({
@@ -532,12 +483,12 @@ export default function RuangRapat() {
     const aktif = items.filter((x) => !x.cancelled && x.approval !== 'menunggu');
     const hariIni = aktif.filter((x) => x.date <= today && endOf(x) >= today);
     const berjalan = hariIni.filter((x) => x.start <= now && x.end > now);
-    const mendatang = aktif.filter((x) => endOf(x) >= today);
     return {
       hariIni: hariIni.length,
       berjalan: berjalan.length,
       ruangDipakai: new Set(berjalan.map((x) => x.room)).size,
-      belumSurat: mendatang.filter((x) => x.status !== 'diterima').length,
+      menunggu: items.filter((x) => !x.cancelled && x.approval === 'menunggu' && endOf(x) >= today)
+        .length,
     };
   }, [items, months]);
   // Ruangan lama yang sudah dihapus dari daftar tapi masih ada bookingnya hanya tampil di "Semua bagian".
@@ -557,7 +508,7 @@ export default function RuangRapat() {
           <h1 className="text-3xl font-bold">Jadwal Ruang Rapat</h1>
           <p className="text-sm mt-1">
             Klik sel kosong di kalender untuk booking ruangan & tanggal tersebut, atau klik booking
-            untuk mengubah, mengelola surat, atau membatalkannya. Jadwal diperbarui otomatis.
+            untuk mengubah atau membatalkannya. Jadwal diperbarui otomatis.
           </p>
         </div>
         {canBook && (
@@ -565,7 +516,7 @@ export default function RuangRapat() {
             onClick={() => {
               setError('');
               setForm({ ...emptyForm, room: roomsBagian[0] || ROOMS[0], date: localDateISO() });
-              setShowBook(true);
+              setShowBook('ruang');
             }}
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 text-white text-sm font-semibold rounded-xl hover:bg-slate-800"
           >
@@ -603,10 +554,10 @@ export default function RuangRapat() {
             tone: 'emerald',
           },
           {
-            key: 'surat',
-            icon: 'mail',
-            label: 'Belum Ada Surat',
-            value: loading && !items.length ? null : todayStats?.belumSurat,
+            key: 'menunggu',
+            icon: 'hourglass_top',
+            label: 'Menunggu Approval',
+            value: loading && !items.length ? null : todayStats?.menunggu,
             hint: 'Booking mendatang yang ditampilkan',
             tone: 'red',
           },
@@ -614,8 +565,8 @@ export default function RuangRapat() {
       />
       <div className="bg-white border border-slate-200 rounded-xl p-4 mb-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-3 text-xs font-medium">
-          <span className="font-bold text-slate-700 mr-2">Petunjuk warna surat:</span>
-          {Object.entries(STATUS_META).map(([k, m]) => (
+          <span className="font-bold text-slate-700 mr-2">Petunjuk warna:</span>
+          {Object.entries(WARNA_APPROVAL).map(([k, m]) => (
             <span
               key={k}
               className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border ${m.badge}`}
@@ -723,7 +674,7 @@ export default function RuangRapat() {
               ? (date, room) => {
                   setError('');
                   setForm({ ...emptyForm, room: ROOMS.includes(room) ? room : ROOMS[0], date });
-                  setShowBook(true);
+                  setShowBook('form');
                 }
               : undefined
           }
@@ -755,14 +706,16 @@ export default function RuangRapat() {
                   </div>
                 </button>
               );
-            const m = STATUS_META[x.status] || STATUS_META.belum;
+            const m = warnaApproval(x);
             return (
               <button
                 key={x.id}
                 type="button"
                 onClick={() => openBooking(x, date)}
-                className={`w-full text-left border rounded-lg p-2 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${m.card} ${x.approval === 'menunggu' ? 'border-dashed opacity-90' : ''}`}
-                title={x.approval === 'menunggu' ? 'Menunggu persetujuan pengelola ruangan' : undefined}
+                className={`w-full text-left border rounded-lg p-2 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${m.card}`}
+                title={
+                  x.approval === 'menunggu' ? 'Menunggu persetujuan pengelola ruangan' : undefined
+                }
               >
                 <div className="flex items-start justify-between gap-1">
                   <span className="text-[10.5px] font-bold">
@@ -777,17 +730,8 @@ export default function RuangRapat() {
                     {m.label}
                   </span>
                 </div>
-                {x.approval === 'menunggu' && (
-                  <div className="mt-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-amber-300 bg-amber-50 text-amber-800 text-[10px] font-bold">
-                    <span className="material-symbols-outlined text-[12px]">hourglass_top</span>
-                    Menunggu approval
-                  </div>
-                )}
                 <div className="font-bold text-[11px] mt-1 leading-snug">{x.title}</div>
                 <div className="text-[10.5px] mt-1 font-semibold">♙ {x.pic}</div>
-                {x.surat_name && (
-                  <div className="text-[10.5px] mt-1 truncate opacity-75">📄 {x.surat_name}</div>
-                )}
               </button>
             );
           }}
@@ -800,21 +744,15 @@ export default function RuangRapat() {
           saving={saving}
           error={error}
           aturan={aturan}
+          langkahAwal={showBook}
           onClose={() => setShowBook(false)}
           onSubmit={saveBooking}
         />
       )}
-      <DocumentViewer
-        open={viewer.open}
-        name={viewer.name}
-        data={viewer.data}
-        onClose={() => setViewer({ open: false, name: '', data: '' })}
-      />
       {selected && (
         <BookingModal
           booking={selected}
           aturan={aturan}
-          canManage={milikSaya(selected)}
           canEdit={milikSaya(selected)}
           mode={milikSaya(selected) ? mode : 'detail'}
           setMode={(m) => {
@@ -826,7 +764,6 @@ export default function RuangRapat() {
           onClose={() => setSelected(null)}
           onUpdate={updateSelected}
           onCancel={cancelBooking}
-          onView={(name, data) => setViewer({ open: true, name, data })}
         />
       )}
       {cancelledView && (
@@ -854,7 +791,7 @@ function ModalShell({ children, onClose, wide = false }) {
       }}
     >
       <div
-        className={`m-auto w-full ${wide ? 'max-w-3xl' : 'max-w-xl'} bg-[#f7f9fb] rounded-2xl shadow-2xl overflow-hidden`}
+        className={`m-auto w-full ${wide === 'xl' ? 'max-w-5xl' : wide ? 'max-w-3xl' : 'max-w-xl'} bg-[#f7f9fb] rounded-2xl shadow-2xl overflow-hidden`}
       >
         {children}
       </div>
@@ -879,9 +816,40 @@ function Header({ title, subtitle, onClose, icon = 'event' }) {
     </div>
   );
 }
-function BookModal({ form, setForm, saving, onClose, onSubmit, aturan = {} }) {
-  const { grup } = useDaftarRuang();
+// Booking baru dalam dua langkah (seperti aplikasi booking ruangan pada umumnya):
+// 'ruang' = pilih ruangan dari kartu bergambar; 'form' = isi agenda, PIC, tanggal & jam dengan kartu ruangan
+// terpilih di atasnya. Dibuka dari sel kalender (ruangan sudah jelas) langsung ke langkah 'form'.
+function BookModal({
+  form,
+  setForm,
+  saving,
+  onClose,
+  onSubmit,
+  aturan = {},
+  langkahAwal = 'form',
+}) {
+  const [langkah, setLangkah] = useState(langkahAwal);
   const { picOpsional } = aturan;
+  if (langkah === 'ruang')
+    return (
+      <ModalShell onClose={onClose} wide="xl">
+        <Header
+          title="Pilih Ruang Rapat"
+          subtitle="Langkah 1 dari 2 · Pilih ruangan, lalu isi agenda dan waktu"
+          onClose={onClose}
+          icon="meeting_room"
+        />
+        <div className="p-6">
+          <RuangPilihKartu
+            value={form.room}
+            onPilih={(room) => {
+              setForm((f) => ({ ...f, room }));
+              setLangkah('form');
+            }}
+          />
+        </div>
+      </ModalShell>
+    );
   const perTgl = pakaiJamPerTanggal(form);
   const setJam = (d, k, v) =>
     setForm((f) => ({ ...f, jam: { ...f.jam, [d]: { ...jamTanggal(f, d), [k]: v } } }));
@@ -892,10 +860,16 @@ function BookModal({ form, setForm, saving, onClose, onSubmit, aturan = {} }) {
     <ModalShell onClose={onClose} wide>
       <Header
         title="Book Ruangan Rapat"
-        subtitle="Isi agenda, PIC, nomor HP PIC, ruangan, dan waktu"
+        subtitle={
+          langkahAwal === 'ruang'
+            ? 'Langkah 2 dari 2 · Isi agenda, PIC, nomor HP PIC, dan waktu'
+            : 'Isi agenda, PIC, nomor HP PIC, dan waktu'
+        }
         onClose={onClose}
       />
       <form noValidate onSubmit={onSubmit} className="p-6 space-y-5">
+        <RuangTerpilih room={form.room} onGanti={() => setLangkah('ruang')} />
+        <KontakPicRuang room={form.room} />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Topik / Agenda">
             <input
@@ -936,17 +910,6 @@ function BookModal({ form, setForm, saving, onClose, onSubmit, aturan = {} }) {
               placeholder="Contoh: 081234567890"
             />
           </Field>
-          <Field label="Ruangan">
-            <select
-              value={form.room}
-              onChange={(e) => setForm({ ...form, room: e.target.value })}
-              className="w-full h-11 px-3 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:border-slate-900"
-            >
-              <RuangOptions grup={grup} value={form.room} />
-            </select>
-          </Field>
-          <RuangPilihanInfo room={form.room} />
-          <KontakPicRuang room={form.room} className="md:col-span-2" />
           <div className="md:col-span-2">
             <div
               className="flex items-center gap-1.5 mb-2"
@@ -1095,9 +1058,9 @@ function BookModal({ form, setForm, saving, onClose, onSubmit, aturan = {} }) {
           )}
         </div>
         <div className="rounded-xl bg-slate-100 p-4 text-xs text-slate-600">
-          <b>Status surat otomatis:</b> Merah — Belum Ada Surat. Surat/nota dinas tidak wajib; bila
-          ada, unggah lewat kartu booking (tab Surat) dan status langsung menjadi Hijau — Surat
-          Diterima.
+          <b>Warna di tabel:</b> Merah — menunggu approval pengelola ruangan; Hijau — sudah
+          disetujui. Bila ada booking lain di ruangan & jam yang sama, yang disetujui lebih dulu
+          mendapat slot dan pengajuan lain otomatis ditolak (hilang dari tabel).
         </div>
         <div className="flex justify-end gap-2 border-t pt-4">
           <button
@@ -1153,7 +1116,9 @@ function JamPerTanggal({ form, setJam, onSamakan }) {
               onChange={(e) => setJam(d, 'end', e.target.value)}
               className={`h-9 px-2 rounded-lg border bg-white text-sm outline-none focus:border-slate-900 ${salah ? 'border-red-400' : 'border-slate-300'}`}
             />
-            {salah && <span className="text-[11px] text-red-600">Jam selesai harus lebih besar</span>}
+            {salah && (
+              <span className="text-[11px] text-red-600">Jam selesai harus lebih besar</span>
+            )}
           </div>
         );
       })}
@@ -1175,7 +1140,6 @@ function JamPerTanggal({ form, setJam, onSamakan }) {
 function BookingModal({
   booking,
   aturan = {},
-  canManage,
   canEdit,
   mode,
   setMode,
@@ -1184,7 +1148,6 @@ function BookingModal({
   onClose,
   onUpdate,
   onCancel,
-  onView,
 }) {
   const { alert } = useFeedback();
   const { grup } = useDaftarRuang();
@@ -1198,27 +1161,7 @@ function BookingModal({
     end_date: endOf(booking) || '',
     start: booking.start || '',
     end: booking.end || '',
-    status: booking.status || 'belum',
-    surat_name: booking.surat_name || '',
-    surat_file_data: booking.surat_file_data || '',
   });
-  const [msg, setMsg] = useState('');
-  const [name, setName] = useState(booking.surat_name || '');
-  const [data, setData] = useState(booking.surat_file_data || '');
-  const pick = async (e) => {
-    const f = e.target.files?.[0];
-    e.target.value = '';
-    if (!f) return;
-    const hasil = await bacaSurat(f, alert);
-    if (!hasil) return;
-    const encoded = hasil.data;
-    setName(f.name);
-    setData(encoded);
-    setForm((x) => ({ ...x, surat_name: f.name, surat_file_data: encoded }));
-    setMsg(
-      'Surat berhasil dipilih. Klik "Simpan Surat" -- status otomatis menjadi Surat Diterima.',
-    );
-  };
   const saveEdit = async () => {
     const errors = validateBooking(form, booking.pic_phone || '', {
       picOpsional: aturan.picOpsional,
@@ -1250,31 +1193,12 @@ function BookingModal({
       'Perubahan booking berhasil disimpan.',
     );
   };
-  /* Status surat otomatis (diatur backend): ada file surat -> Surat Diterima (hijau), tidak ada -> Belum Ada Surat (merah). */ const saveLetter =
-    async () => {
-      const changed = data !== (booking.surat_file_data || '');
-      if (!changed) {
-        await alert({
-          title: 'Belum ada perubahan',
-          message: data ? 'Surat ini sudah tersimpan.' : 'Pilih file surat terlebih dahulu.',
-          tone: 'warning',
-        });
-        return;
-      }
-      onUpdate(
-        { surat_name: name || null, surat_file_data: data || null },
-        data
-          ? 'Surat tersimpan. Status: Surat Diterima.'
-          : 'Surat dihapus. Status: Belum Ada Surat.',
-      );
-    };
-  const meta = STATUS_META[data ? 'diterima' : 'belum'];
-  const liveMeta = STATUS_META[booking.status] || STATUS_META.belum;
+  const liveMeta = warnaApproval(booking);
   return (
     <ModalShell onClose={onClose} wide>
       <Header
         title="Detail Booking Ruang Rapat"
-        subtitle="Edit booking, kelola surat, atau batalkan booking"
+        subtitle="Edit atau batalkan booking"
         onClose={onClose}
         icon="calendar_month"
       />
@@ -1284,7 +1208,7 @@ function BookingModal({
             <span className="material-symbols-outlined text-[18px] text-slate-500">lock</span>
             <span>
               Booking ini dibuat oleh pengguna lain. Hanya pembuatnya atau Admin/Kabag yang bisa
-              mengubah, mengelola surat, atau membatalkannya.
+              mengubah atau membatalkannya.
             </span>
           </div>
         )}
@@ -1302,14 +1226,6 @@ function BookingModal({
             >
               Edit Booking
             </button>
-            {canManage && (
-              <button
-                onClick={() => setMode('letter')}
-                className={`px-3 py-2 rounded-lg text-xs font-semibold ${mode === 'letter' ? 'bg-slate-900 text-white' : 'bg-white border'}`}
-              >
-                Surat
-              </button>
-            )}
             <button
               onClick={onCancel}
               disabled={saving}
@@ -1416,154 +1332,65 @@ function BookingModal({
               </button>
             </div>
           </div>
-        ) : mode === 'letter' ? (
-          <div className="space-y-4">
-            <div className={`rounded-xl border p-4 ${meta.card}`}>
-              <div className="font-bold text-sm">{form.title}</div>
-              <div className="text-xs mt-1">
-                {form.room} · {dateRangeLabel(booking)} · {form.start}–{form.end}
-              </div>
-              <div className="text-xs font-semibold mt-1">
-                PIC: {form.pic} · ☎ {form.pic_phone || '-'}
-              </div>
-            </div>
-            <label className="relative flex items-center gap-4 p-5 rounded-xl border border-dashed border-slate-300 bg-white cursor-pointer">
-              <span className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center">
-                <span className="material-symbols-outlined text-slate-600">upload_file</span>
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold truncate">
-                  {name || 'Pilih surat booking'}
-                </div>
-                <div className="text-xs text-slate-500 mt-1">
-                  PDF, JPG, PNG · Maks. 8 MB
-                </div>
-              </div>
-              <input
-                type="file"
-                className="absolute inset-0 opacity-0"
-                accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"
-                onChange={pick}
-              />
-            </label>
-            <Field label="Status Surat">
-              <div
-                className={`flex items-center gap-2 h-11 px-3 rounded-lg border text-sm font-semibold ${meta.badge}`}
-              >
-                <span className={`w-2.5 h-2.5 rounded-full ${meta.dot}`}></span>
-                {meta.label}
-                <span className="ml-auto text-[11px] font-normal opacity-75">
-                  otomatis dari ada/tidaknya surat
-                </span>
-              </div>
-            </Field>
-            {msg && <p className="text-xs text-slate-500">{msg}</p>}
-            {data && (
-              <div className="flex gap-4">
-                <button
-                  type="button"
-                  onClick={() => onView(name, data)}
-                  className="text-xs font-semibold text-blue-700 hover:underline"
-                >
-                  Lihat surat
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setName('');
-                    setData('');
-                    setForm((x) => ({ ...x, surat_name: '', surat_file_data: '' }));
-                    setMsg(
-                      'Surat akan dihapus. Klik "Simpan Surat" -- status kembali menjadi Belum Ada Surat.',
-                    );
-                  }}
-                  className="text-xs font-semibold text-red-600 hover:underline"
-                >
-                  Hapus surat
-                </button>
-              </div>
-            )}
-            <div className="flex justify-end">
-              <button
-                disabled={saving}
-                onClick={saveLetter}
-                className="px-5 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-semibold"
-              >
-                {saving ? 'Menyimpan...' : 'Simpan Surat'}
-              </button>
-            </div>
-          </div>
         ) : (
-          <div className={`rounded-xl border p-5 ${liveMeta.card}`}>
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="font-bold text-lg">{booking.title}</div>
-                <div className="text-sm mt-1">
-                  ✉ No. Surat: <b>{booking.nomor_surat || '-'}</b>
-                </div>
-                <div className="text-sm mt-2">
-                  {dateRangeLabel(booking)} · {booking.start}–{booking.end}
-                </div>
-                <div className="text-sm mt-1 flex flex-wrap items-center gap-x-2">
-                  ▣ {booking.room}
-                  <RuangFotoButton
-                    room={booking.room}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
-                  >
-                    <span className="material-symbols-outlined text-[15px]">photo_library</span>
-                    Lihat foto & fasilitas
-                  </RuangFotoButton>
-                </div>
-                <div className="text-sm mt-1 font-semibold">♙ PIC: {booking.pic}</div>
-                <div className="text-sm mt-1 font-semibold">
-                  ☎ No. HP PIC: {booking.pic_phone || '-'}
-                </div>
-                <KontakPicRuang room={booking.room} compact className="mt-2" />
-                {booking.guest_name && (
-                  <div className="text-xs mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/70 border border-black/10">
-                    <span className="material-symbols-outlined text-[14px]">account_circle</span>
-                    Diajukan tamu lewat Google: <b>{booking.guest_name}</b> · {booking.guest_email}
-                  </div>
-                )}
-                <StatusApproval booking={booking} />
-              </div>
+          <div className="space-y-4">
+            <RuangBanner room={booking.room}>
               <span
-                className={`px-3 py-1.5 rounded-full border text-xs font-bold ${liveMeta.badge}`}
+                className={`px-3 py-1 rounded-full border text-xs font-bold shadow ${liveMeta.badge}`}
               >
                 {liveMeta.label}
               </span>
-            </div>
-            <div className="mt-4 pt-4 border-t border-black/10 text-xs opacity-75">
-              🕓 Terakhir diedit oleh <b>{booking.updated_by_name || '—'}</b>
-              {booking.updated_at && (
-                <>
-                  {' '}
-                  ·{' '}
-                  {new Date(booking.updated_at).toLocaleString('id-ID', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
-                </>
-              )}
-            </div>
-            {canEdit && (
-              <div className="mt-5 flex gap-2">
-                <button
-                  onClick={() => setMode('edit')}
-                  className="px-4 py-2.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"
-                >
-                  Edit Booking
-                </button>
-                {canManage && (
-                  <button
-                    onClick={() => setMode('letter')}
-                    className="px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-semibold"
-                  >
-                    Kelola Surat
-                  </button>
+            </RuangBanner>
+            <div className={`rounded-xl border p-5 ${liveMeta.card}`}>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="font-bold text-lg">{booking.title}</div>
+                  <div className="text-sm mt-1">
+                    ✉ No. Surat: <b>{booking.nomor_surat || '-'}</b>
+                  </div>
+                  <div className="text-sm mt-2">
+                    {dateRangeLabel(booking)} · {booking.start}–{booking.end}
+                  </div>
+                  <div className="text-sm mt-1">▣ {booking.room}</div>
+                  <div className="text-sm mt-1 font-semibold">♙ PIC: {booking.pic}</div>
+                  <div className="text-sm mt-1 font-semibold">
+                    ☎ No. HP PIC: {booking.pic_phone || '-'}
+                  </div>
+                  <KontakPicRuang room={booking.room} compact className="mt-2" />
+                  {booking.guest_name && (
+                    <div className="text-xs mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/70 border border-black/10">
+                      <span className="material-symbols-outlined text-[14px]">account_circle</span>
+                      Diajukan tamu lewat Google: <b>{booking.guest_name}</b> ·{' '}
+                      {booking.guest_email}
+                    </div>
+                  )}
+                  <StatusApproval booking={booking} />
+                </div>
+              </div>
+              <div className="mt-4 pt-4 border-t border-black/10 text-xs opacity-75">
+                🕓 Terakhir diedit oleh <b>{booking.updated_by_name || '—'}</b>
+                {booking.updated_at && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    {new Date(booking.updated_at).toLocaleString('id-ID', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </>
                 )}
               </div>
-            )}
+              {canEdit && (
+                <div className="mt-5 flex gap-2">
+                  <button
+                    onClick={() => setMode('edit')}
+                    className="px-4 py-2.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"
+                  >
+                    Edit Booking
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -1835,9 +1662,9 @@ function StatusApproval({ booking }) {
       <div className="text-xs mt-2 flex items-start gap-1.5 px-2.5 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-900">
         <span className="material-symbols-outlined text-[16px]">hourglass_top</span>
         <span>
-          <b>Menunggu approval</b> pengelola ruang rapat biro pemilik ruangan. Bila ada pengajuan lain
-          di jam yang sama, yang disetujui lebih dulu mendapat slot dan yang lain otomatis ditolak.
-          Statusnya bisa dipantau di menu{' '}
+          <b>Menunggu approval</b> pengelola ruang rapat biro pemilik ruangan. Bila ada pengajuan
+          lain di jam yang sama, yang disetujui lebih dulu mendapat slot dan yang lain otomatis
+          ditolak. Statusnya bisa dipantau di menu{' '}
           <Link to="/approval-booking" className="font-semibold underline">
             Approval Booking
           </Link>

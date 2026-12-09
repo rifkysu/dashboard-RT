@@ -7,6 +7,7 @@ import './fonts.css';
 import './tailwind.css';
 import './app-theme.css';
 import './dark-theme.css';
+import './hb-dashboard.css';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { FeedbackProvider } from './components/Feedback.jsx';
 import AppErrorBoundary from './components/AppErrorBoundary.jsx';

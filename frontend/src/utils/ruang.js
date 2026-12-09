@@ -34,3 +34,25 @@ export function grupRuang(rooms, info) {
   }
   return out;
 }
+
+// Warna kartu booking di tabel jadwal (menu Ruang Rapat, kiosk, landing) mengikuti status APPROVAL, bukan surat:
+// merah = masih menunggu approval pengelola ruangan, hijau = sudah disetujui. Pengajuan yang ditolak (termasuk
+// yang otomatis ditolak karena slotnya disetujui untuk booking lain) ikut dibatalkan, jadi hilang dari tabel.
+export const WARNA_APPROVAL = {
+  menunggu: {
+    label: 'Menunggu Approval',
+    card: 'bg-red-50 border-red-300 text-red-900',
+    badge: 'bg-red-100 text-red-700 border-red-200',
+    dot: 'bg-red-500',
+    garis: 'border-l-red-500',
+  },
+  disetujui: {
+    label: 'Disetujui',
+    card: 'bg-green-50 border-green-300 text-green-900',
+    badge: 'bg-green-100 text-green-700 border-green-200',
+    dot: 'bg-green-500',
+    garis: 'border-l-green-500',
+  },
+};
+export const warnaApproval = (booking) =>
+  WARNA_APPROVAL[booking?.approval === 'menunggu' ? 'menunggu' : 'disetujui'];

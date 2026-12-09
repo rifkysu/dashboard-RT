@@ -1,0 +1,467 @@
+/* =====================================================================
+   Dashboard bergaya Hummingbird UI (https://hbui.dev): kartu putih bersudut 0,5rem dengan garis tipis
+   abu kebiruan, badge "subtle" (warna 15% + garis 50%), tombol bulat, ikon dalam lingkaran berwarna lembut.
+   Hummingbird asli butuh Tailwind v4 (aplikasi ini v3), jadi tampilannya ditiru lewat kelas hb-* di sini,
+   hanya berlaku di dalam .hb-dash (pages/Dashboard.jsx). Warna lewat variabel -> tema gelap cukup ganti token.
+   ===================================================================== */
+.hb-dash {
+  --hb-primary: #1e90ff;
+  --hb-primary-ink: #0a6fd6;
+  --hb-success: #06b577;
+  --hb-success-ink: #04875a;
+  --hb-warning: #ffa40b;
+  --hb-warning-ink: #b86e00;
+  --hb-danger: #f24455;
+  --hb-danger-ink: #d42a3c;
+  --hb-info: #03a5d9;
+  --hb-info-ink: #0581aa;
+  --hb-secondary: #ac49fc;
+  --hb-secondary-ink: #8a2fd6;
+  --hb-neutral: #505763;
+  --hb-neutral-ink: #505763;
+
+  --hb-card: #ffffff;
+  --hb-muted-bg: #f1f3f7;
+  --hb-highlight-bg: #e4e8ef;
+  --hb-border: #c9d0de;
+  --hb-border-subtle: rgba(201, 208, 222, 0.6);
+  --hb-text: #1d2025;
+  --hb-muted: #505763;
+  --hb-subtle: #7d8594;
+  --hb-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --hb-shadow-hover: 0 4px 8px -2px rgba(16, 24, 40, 0.08), 0 12px 24px -8px rgba(16, 24, 40, 0.12);
+
+  color: var(--hb-text);
+  font-family: var(--f-body, 'Inter Variable', ui-sans-serif, system-ui, sans-serif);
+}
+html[data-theme='dark'] .hb-dash {
+  --hb-primary: #4aa6ff;
+  --hb-primary-ink: #7dbdff;
+  --hb-success: #2fd296;
+  --hb-success-ink: #5fe0b0;
+  --hb-warning: #ffb83d;
+  --hb-warning-ink: #ffc766;
+  --hb-danger: #ff6676;
+  --hb-danger-ink: #ff8794;
+  --hb-info: #3cc1ec;
+  --hb-info-ink: #6fd2f2;
+  --hb-secondary: #c07dff;
+  --hb-secondary-ink: #d0a0ff;
+  --hb-neutral: #a3abb8;
+  --hb-neutral-ink: #c3c9d3;
+
+  --hb-card: #161b22;
+  --hb-muted-bg: #1e242d;
+  --hb-highlight-bg: #2a313c;
+  --hb-border: #333b47;
+  --hb-border-subtle: #262d37;
+  --hb-text: #e6e9ee;
+  --hb-muted: #a3abb8;
+  --hb-subtle: #7d8594;
+  --hb-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --hb-shadow-hover: 0 4px 8px -2px rgba(0, 0, 0, 0.45), 0 12px 24px -8px rgba(0, 0, 0, 0.55);
+}
+
+.hb-dash h1,
+.hb-dash h2,
+.hb-dash h3 {
+  color: var(--hb-text);
+  letter-spacing: -0.015em;
+}
+.hb-text {
+  color: var(--hb-text);
+}
+.hb-muted {
+  color: var(--hb-muted);
+}
+.hb-subtle {
+  color: var(--hb-subtle);
+}
+
+/* Warna per nada (tone): --t = warna utama, --t-ink = warna teks yang cukup kontras. */
+.hb-tone-primary {
+  --t: var(--hb-primary);
+  --t-ink: var(--hb-primary-ink);
+}
+.hb-tone-success {
+  --t: var(--hb-success);
+  --t-ink: var(--hb-success-ink);
+}
+.hb-tone-warning {
+  --t: var(--hb-warning);
+  --t-ink: var(--hb-warning-ink);
+}
+.hb-tone-danger {
+  --t: var(--hb-danger);
+  --t-ink: var(--hb-danger-ink);
+}
+.hb-tone-info {
+  --t: var(--hb-info);
+  --t-ink: var(--hb-info-ink);
+}
+.hb-tone-secondary {
+  --t: var(--hb-secondary);
+  --t-ink: var(--hb-secondary-ink);
+}
+.hb-tone-neutral {
+  --t: var(--hb-neutral);
+  --t-ink: var(--hb-neutral-ink);
+}
+.hb-ink {
+  color: var(--t-ink);
+}
+.hb-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--t);
+  flex-shrink: 0;
+}
+
+/* ---- Kartu -------------------------------------------------------------- */
+.hb-card {
+  background: var(--hb-card);
+  border: 1px solid var(--hb-border-subtle);
+  border-radius: 0.75rem;
+  box-shadow: var(--hb-shadow);
+}
+.hb-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--hb-border-subtle);
+}
+.hb-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--hb-text);
+  margin: 0;
+}
+.hb-card-body {
+  padding: 20px;
+}
+.hb-card-footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--hb-border-subtle);
+}
+.hb-card-action {
+  cursor: pointer;
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+.hb-card-action:hover {
+  border-color: var(--hb-border);
+  box-shadow: var(--hb-shadow-hover);
+  transform: translateY(-2px);
+}
+.hb-card-action:focus-visible {
+  outline: 2px solid var(--hb-primary);
+  outline-offset: 2px;
+}
+
+/* Ikon dalam lingkaran berwarna lembut (avatar ikon). */
+.hb-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  color: var(--t-ink);
+  background: color-mix(in srgb, var(--t) 15%, transparent);
+}
+.hb-icon-sm {
+  width: 36px;
+  height: 36px;
+}
+.hb-icon-lg {
+  width: 52px;
+  height: 52px;
+}
+
+/* ---- Badge -------------------------------------------------------------- */
+.hb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--t-ink);
+  background: color-mix(in srgb, var(--t) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--t) 45%, transparent);
+}
+.hb-badge-sm {
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+/* ---- Tombol ------------------------------------------------------------- */
+.hb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.hb-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.hb-btn:focus-visible {
+  outline: 2px solid var(--hb-primary);
+  outline-offset: 2px;
+}
+.hb-btn-sm {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.hb-btn-primary {
+  color: #fff;
+  background: var(--hb-primary);
+}
+.hb-btn-primary:hover {
+  background: var(--hb-primary-ink);
+}
+.hb-btn-subtle {
+  color: var(--t-ink, var(--hb-primary-ink));
+  background: color-mix(in srgb, var(--t, var(--hb-primary)) 14%, transparent);
+}
+.hb-btn-subtle:hover {
+  background: color-mix(in srgb, var(--t, var(--hb-primary)) 24%, transparent);
+}
+.hb-btn-outline {
+  color: var(--hb-muted);
+  background: var(--hb-card);
+  border-color: var(--hb-border);
+}
+.hb-btn-outline:hover {
+  color: var(--hb-text);
+  background: var(--hb-muted-bg);
+}
+.hb-btn-ghost {
+  color: var(--hb-primary-ink);
+  padding-left: 0;
+  padding-right: 0;
+}
+.hb-btn-ghost:hover {
+  text-decoration: underline;
+}
+
+/* ---- List group --------------------------------------------------------- */
+.hb-list > li + li,
+.hb-list > button + button {
+  border-top: 1px solid var(--hb-border-subtle);
+}
+.hb-list-item-action {
+  transition: background 0.15s ease;
+}
+.hb-list-item-action:hover {
+  background: var(--hb-muted-bg);
+}
+.hb-inset {
+  background: var(--hb-muted-bg);
+  border-radius: 0.5rem;
+}
+
+/* ---- Progress & donat ---------------------------------------------------- */
+.hb-progress {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--hb-highlight-bg);
+}
+.hb-progress > span {
+  background: var(--t);
+  transition: width 0.6s ease;
+}
+.hb-ring-track {
+  stroke: var(--hb-highlight-bg);
+}
+.hb-ring-seg {
+  transition:
+    stroke-dasharray 0.6s ease,
+    stroke-dashoffset 0.6s ease;
+}
+
+/* ---- Header halaman ----------------------------------------------------- */
+.hb-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--hb-card);
+  border: 1px solid var(--hb-border-subtle);
+  box-shadow: var(--hb-shadow);
+  color: var(--hb-text);
+}
+.hb-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 0.75rem;
+  color: var(--t-ink);
+  background: color-mix(in srgb, var(--t) 10%, var(--hb-card));
+  border: 1px solid color-mix(in srgb, var(--t) 40%, transparent);
+}
+
+/* Muncul berurutan saat dashboard dibuka (pakai keyframes dash-rise dari app-theme.css). */
+.hb-rise {
+  animation: dash-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: var(--dash-delay, 0ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-rise {
+    animation: none;
+  }
+  .hb-card-action,
+  .hb-card-action:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* =====================================================================
+   Halaman Profil (pages/Profile.jsx) -- memakai token .hb-dash yang sama.
+   ===================================================================== */
+.hb-cover {
+  height: 132px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(165, 243, 232, 0.95), transparent 55%),
+    linear-gradient(115deg, #1e90ff 0%, #5aa9ff 45%, #9fd8ff 75%, #c8f3ee 100%);
+}
+html[data-theme='dark'] .hb-cover {
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(45, 160, 150, 0.6), transparent 55%),
+    linear-gradient(115deg, #0b4f99 0%, #1c6fc4 50%, #1d5d7a 100%);
+}
+.hb-avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  border: 4px solid var(--hb-card);
+  box-shadow: 0 6px 16px -6px rgba(16, 24, 40, 0.35);
+}
+.hb-avatar-fallback {
+  color: #fff;
+  font-size: 30px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #1e90ff, #03a5d9 60%, #06b577);
+}
+
+/* Kartu angka berwarna dengan ikon besar samar di pojok (seperti "Lessons / Points / Place"). */
+.hb-stat-tile {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 0.75rem;
+  padding: 16px 18px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--t), color-mix(in srgb, var(--t) 70%, #ffffff));
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--t) 70%, transparent);
+}
+.hb-stat-tile-bg {
+  position: absolute;
+  right: -6px;
+  bottom: -14px;
+  z-index: -1;
+  font-size: 88px !important;
+  opacity: 0.2;
+}
+
+/* Tab bergaris bawah. */
+.hb-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--hb-border-subtle);
+}
+.hb-tab {
+  flex: 1;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hb-muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.hb-tab:hover {
+  color: var(--hb-text);
+}
+.hb-tab[aria-selected='true'] {
+  color: var(--hb-primary-ink);
+  border-color: var(--hb-primary);
+}
+
+/* Grafik batang aktivitas 7 hari. */
+.hb-bar {
+  position: relative;
+  width: 100%;
+  border-radius: 6px;
+  background: var(--hb-muted-bg);
+  overflow: hidden;
+}
+.hb-bar > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hb-primary) 35%, var(--hb-highlight-bg));
+  transition: height 0.6s ease;
+}
+.hb-bar.is-today > span {
+  background: linear-gradient(180deg, #2dd4bf, var(--hb-primary));
+}
+
+/* Heatmap aktivitas (kotak per hari). */
+.hb-heat {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--hb-muted-bg);
+}
+.hb-heat[data-l='1'] {
+  background: color-mix(in srgb, var(--hb-success) 30%, var(--hb-muted-bg));
+}
+.hb-heat[data-l='2'] {
+  background: color-mix(in srgb, var(--hb-success) 55%, var(--hb-muted-bg));
+}
+.hb-heat[data-l='3'] {
+  background: color-mix(in srgb, var(--hb-success) 80%, var(--hb-muted-bg));
+}
+.hb-heat[data-l='4'] {
+  background: var(--hb-success);
+}
+.hb-heat[data-l='x'] {
+  background: transparent;
+}
+.hb-heat.is-today {
+  outline: 2px solid var(--hb-primary);
+  outline-offset: 1px;
+}

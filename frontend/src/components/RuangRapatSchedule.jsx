@@ -5,24 +5,10 @@ import { RuangThumb } from './RuangFoto';
 import RoomDateGrid, { MonthFilter, monthLabel } from './RoomDateGrid';
 import BagianTabs, { useBagian } from './BagianTabs';
 import { useDaftarRuang } from '../hooks/useRuangInfo';
-import { judulRuang } from '../utils/ruang';
+import { judulRuang, WARNA_APPROVAL, warnaApproval } from '../utils/ruang';
 
-const STATUS = {
-  belum: 'bg-red-50 border-red-300 text-red-900',
-  ditinjau: 'bg-blue-50 border-blue-300 text-blue-900',
-  diterima: 'bg-green-50 border-green-300 text-green-900',
-};
-// Kiosk: kartu booking diberi garis kiri tebal sewarna status supaya menonjol di latar bermotif.
-const STATUS_KIOSK = {
-  belum: 'border-l-red-500',
-  ditinjau: 'border-l-blue-500',
-  diterima: 'border-l-green-500',
-};
-const LEGENDA = [
-  { label: 'Belum ada surat', dot: 'bg-red-500' },
-  { label: 'Surat ditinjau', dot: 'bg-blue-500' },
-  { label: 'Surat diterima', dot: 'bg-green-500' },
-];
+// Warna kartu = status approval (merah menunggu, hijau disetujui); garis kiri tebal supaya menonjol di kiosk.
+const LEGENDA = Object.values(WARNA_APPROVAL);
 // Booking multi-hari: tampil di setiap hari dari `date` s/d `end_date`.
 const endOf = (x) => x.end_date || x.date;
 const dayCount = (a, b) =>
@@ -209,7 +195,7 @@ export default function RuangRapatSchedule({ autoRotate = false, onAddBooking })
         </div>
       </div>
       <div className="px-4 md:px-5 py-2 border-b border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-600">
-        <span className="text-slate-400 uppercase tracking-wider font-bold">Status surat</span>
+        <span className="text-slate-400 uppercase tracking-wider font-bold">Status booking</span>
         {LEGENDA.map((k) => (
           <span key={k.label} className="inline-flex items-center gap-1.5">
             <span className={`w-2.5 h-2.5 rounded-full ${k.dot}`}></span>
@@ -247,7 +233,7 @@ export default function RuangRapatSchedule({ autoRotate = false, onAddBooking })
         renderItem={(x, date) => (
           <div
             key={x.id}
-            className={`rounded-lg border border-l-4 px-2.5 py-2 select-none shadow-[0_1px_2px_rgba(15,23,42,.06)] ${STATUS_KIOSK[x.status] || STATUS_KIOSK.belum} ${STATUS[x.status] || STATUS.belum}`}
+            className={`rounded-lg border border-l-4 px-2.5 py-2 select-none shadow-[0_1px_2px_rgba(15,23,42,.06)] ${warnaApproval(x).garis} ${warnaApproval(x).card}`}
           >
             <div className="text-[11px] font-bold font-mono tabular-nums opacity-80">
               {x.start} – {x.end}
@@ -258,12 +244,11 @@ export default function RuangRapatSchedule({ autoRotate = false, onAddBooking })
                 </span>
               )}
             </div>
-            {x.approval === 'menunggu' && (
-              <div className="mt-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-amber-300 bg-amber-50 text-amber-800 text-[10px] font-bold">
-                <span className="material-symbols-outlined text-[12px]">hourglass_top</span>
-                Menunggu approval
-              </div>
-            )}
+            <div
+              className={`mt-1 inline-flex px-1.5 py-0.5 rounded-full border text-[10px] font-bold ${warnaApproval(x).badge}`}
+            >
+              {warnaApproval(x).label}
+            </div>
             <div className="font-bold text-[13px] mt-1 leading-snug line-clamp-3">{x.title}</div>
             {x.pic && (
               <div className="mt-1 flex items-center gap-1 text-[11px] font-medium opacity-80 min-w-0">
