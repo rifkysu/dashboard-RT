@@ -224,6 +224,9 @@ export function RuangPilihKartu({ value, onPilih }) {
                     aria-disabled={tutup}
                     onClick={() => !tutup && onPilih(r)}
                     onKeyDown={(e) => {
+                      // Hanya saat fokus di kartu itu sendiri: Enter pada tombol "n foto" di dalamnya
+                      // harus membuka foto, bukan memilih ruangan.
+                      if (e.target !== e.currentTarget) return;
                       if (!tutup && (e.key === 'Enter' || e.key === ' ')) {
                         e.preventDefault();
                         onPilih(r);
