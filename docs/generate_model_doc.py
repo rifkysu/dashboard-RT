@@ -500,7 +500,7 @@ def d_alur_auth(g):
     steps = [(59, 85, "Daftar Akun", ["validasi per kolom", "role: karyawan"], "blue"),
              (159, 85, "Halaman Login", ['pesan "akun dibuat"', "email terisi"], "blue"),
              (259, 85, "POST /auth/login", ["bcrypt compare", "rate limit IP+email"], "indigo"),
-             (359, 80, "Popup Logo", ["animasi 3 detik", '"Selamat datang"'], "violet"),
+             (359, 80, "Transisi", ["layar penuh", '"Selamat pagi"'], "violet"),
              (454, 80, "Dashboard", ["JWT 8 jam", "di localStorage"], "green")]
     for i, (x, w, t, s, pal) in enumerate(steps):
         g.box(x, 511.2, w, 45, t, s, pal, SZ_L)
@@ -601,7 +601,7 @@ def fc_login(f):
     f.node("aktif", "dec", 220, 230, "Akun aktif?", "(is_active)", w=130)
     f.node("ban", "bad", 62, 230, "Popup", "Akun Anda Diblokir", w=114)
     f.node("jwt", "proc", 220, 282, "Terbit JWT 8 jam", "catat last_login_at", w=150)
-    f.node("dash", "start", 220, 330, "Popup logo, lalu Dashboard", w=150)
+    f.node("dash", "start", 220, 330, "Transisi, lalu Dashboard", w=150)
     f.g.group(CONTENT_X, 362, CONTENT_W, 216, "LUPA KATA SANDI", "indigo")
     f.node("lupa", "proc", 220, 398, "/forgot-password", "isi email akun", w=150)
     f.node("smtp", "dec", 220, 452, "SMTP aktif &", "email terkirim?", w=140, h=44)
@@ -996,8 +996,8 @@ def isi_aplikasi():
             "Login email & kata sandi; validasi per kolom (email wajib & berformat benar, kata sandi wajib).",
             "Kotak **Ingat saya (30 hari)**: bila dicentang token berlaku 30 hari (`JWT_REMEMBER_EXPIRES_IN`) dan email "
             "terisi otomatis berikutnya (kata sandi tidak disimpan); tanpa centang tetap 8 jam. Logout/ban/ganti sandi tetap langsung mencabut sesi.",
-            "Setelah login berhasil muncul **popup animasi logo** selama 3 detik (\"Selamat datang, nama\") "
-            "lalu masuk Dashboard; saat logout token dicabut di server, muncul popup \"Sampai jumpa\" lalu kembali ke landing page "
+            "Setelah login berhasil tampil **transisi layar penuh** sekitar 3 detik (sapaan sesuai waktu + nama); halaman berganti "
+            "di belakangnya lalu terbuka ke Dashboard. Saat logout tampil transisi \"Sampai jumpa\", token dicabut di server, lalu kembali ke landing page "
             "(sesi yang berakhir karena hal lain, mis. token kedaluwarsa, diarahkan ke halaman login).",
             "Daftar Akun: nama (min. 3 huruf, boleh gelar), email kedinasan @kemnaker.go.id, nomor HP Indonesia, unit kerja, kata sandi "
             "diawali huruf besar, berisi angka, min. 10 karakter (maks. 128; daftar syarat tercentang otomatis di bawah kolom sandi). Setelah daftar, pengguna diarahkan ke halaman Login (tidak "
@@ -1299,7 +1299,7 @@ def isi_aplikasi():
             ["/", "Landing", "Publik", "Ringkasan modul + jadwal rapat real-time"],
             ["/jadwal-rapat", "Jadwal Rapat (kiosk)", "Publik", "Jadwal baca saja untuk layar besar + panel booking tamu (Google)"],
             ["/ruang, /ruang/:ruang", "Layar Ruangan", "Publik", "Status & agenda satu ruangan untuk tablet di depan ruang"],
-            ["/login", "Login", "Publik", "Validasi kolom, anti-spam, popup animasi"],
+            ["/login", "Login", "Publik", "Validasi kolom, anti-spam, transisi masuk"],
             ["/register", "Daftar Akun", "Publik", "Validasi lengkap, kirim link verifikasi email, lanjut ke Login"],
             ["/verifikasi-email", "Verifikasi Email", "Publik", "Tujuan link di email verifikasi (token di #fragment, sekali pakai)"],
             ["/forgot-password, /reset-password", "Lupa & Reset Kata Sandi", "Publik",
@@ -1337,8 +1337,8 @@ def isi_aplikasi():
             "**App.jsx**: code splitting per halaman (React.lazy) -- pembukaan pertama hanya mengunduh halaman yang dibuka, "
             "halaman lain di-prefetch saat browser senggang; library (React, router, axios) dipisah ke berkas vendor yang tetap ter-cache antar-deploy.",
             "**Feedback**: popup konfirmasi/peringatan dan notifikasi toast yang seragam.",
-            "**DocumentViewer**: pratinjau dokumen melalui Blob URL; **LoginSplash**: popup animasi logo "
-            "login/logout.",
+            "**DocumentViewer**: pratinjau dokumen melalui Blob URL; **SessionTransition**: transisi layar penuh "
+            "saat login/logout (dipasang sekali di App.jsx; mengikuti pengaturan kurangi-animasi perangkat).",
             "**utils**: validation.js (aturan validasi), holidays.js (hari libur otomatis), fileSignature.js "
             "(cek magic number), imageCompress.js."),
 

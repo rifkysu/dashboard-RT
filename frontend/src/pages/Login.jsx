@@ -4,7 +4,7 @@ import api from '../api';
 import { useAuth, homePath } from '../context/AuthContext';
 import AuthShell from '../components/AuthShell';
 import { validateLogin } from '../utils/validation';
-import LoginSplash from '../components/LoginSplash';
+import { playSessionTransition } from '../components/SessionTransition';
 import useDaftarDibuka from '../hooks/useDaftarDibuka';
 
 // "Ingat saya": email terakhir disimpan di perangkat ini supaya terisi otomatis (kata sandi TIDAK pernah disimpan).
@@ -60,8 +60,8 @@ export default function Login() {
     return flagged || searchParams.get('banned') === '1' ? BANNED_MESSAGE : '';
   });
   const [loading, setLoading] = useState(false);
-  // Popup animasi logo ~3 detik setelah login berhasil, sebelum pindah ke Dashboard.
-  const [splash, setSplash] = useState(null);
+  // Login berhasil -> transisi layar penuh sedang berjalan (lihat components/SessionTransition.jsx).
+  const [masuk, setMasuk] = useState(false);
   // Anti-spam: kalau backend balas 429 (terlalu banyak percobaan login),
   // tombol dikunci sampai waktu tunggunya habis (biasanya 1 menit).
   const [lockedUntil, setLockedUntil] = useState(0);
@@ -91,7 +91,8 @@ export default function Login() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (isLocked || loading || splash) return;
+    if (isLocked || loading || masuk) return;
+    const tombol = e.nativeEvent.submitter;
     setError('');
     setUnverified(null);
     const errors = validateLogin({ email, password });
@@ -106,8 +107,17 @@ export default function Login() {
         if (remember) localStorage.setItem(REMEMBER_KEY, cleanEmail);
         else localStorage.removeItem(REMEMBER_KEY);
       } catch {}
-      login(res.data.token, res.data.user);
-      setSplash({ name: res.data.user?.nama_lengkap || '' });
+      setMasuk(true);
+      playSessionTransition({
+        type: 'in',
+        name: res.data.user?.nama_lengkap || '',
+        origin: tombol,
+        // Dipanggil setelah layar tertutup, jadi pergantian halamannya tidak terlihat.
+        onCover: () => {
+          login(res.data.token, res.data.user);
+          navigate(homePath(res.data.user?.role), { replace: true });
+        },
+      });
     } catch (err) {
       if (err.response?.status === 429) {
         const retrySeconds = Number(err.response.headers?.['retry-after']) || 60;
@@ -146,8 +156,8 @@ export default function Login() {
     }
   }
 
-  // Sudah login lalu membuka /login -> langsung ke Dashboard (kecuali sedang menampilkan popup selamat datang).
-  if (user && !splash) return <Navigate to={homePath(user.role)} replace />;
+  // Sudah login lalu membuka /login -> langsung ke Dashboard (kecuali transisi login sedang berjalan).
+  if (user && !masuk) return <Navigate to={homePath(user.role)} replace />;
 
   return (
     <AuthShell
@@ -297,7 +307,7 @@ export default function Login() {
 
               <button
                 type="submit"
-                disabled={loading || isLocked || !!splash}
+                disabled={loading || isLocked || masuk}
                 className="w-full py-3 px-4 bg-[#1e3a5f] hover:bg-[#152b47] disabled:opacity-60 text-white font-semibold rounded-md text-sm flex items-center justify-center gap-2 transition"
               >
                 {isLocked ? (
@@ -306,7 +316,15 @@ export default function Login() {
                     Coba lagi dalam {secondsLeft} detik
                   </>
                 ) : (
-                  <>{loading ? 'Memproses...' : 'Masuk'}</>
+                  <>
+                    {loading && (
+                      <span
+                        className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {loading ? 'Memproses...' : 'Masuk'}
+                  </>
                 )}
               </button>
             </form>
@@ -398,12 +416,6 @@ export default function Login() {
             </button>
           </div>
         </div>
-      )}
-      {splash && (
-        <LoginSplash
-          name={splash.name}
-          onDone={() => navigate(homePath(user?.role), { replace: true })}
-        />
       )}
     </AuthShell>
   );

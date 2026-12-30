@@ -1,0 +1,308 @@
+/* Transisi login & logout (components/SessionTransition.jsx). Warna ditulis langsung (bukan utility
+   Tailwind) supaya tampilannya sama di mode terang maupun gelap. */
+.st-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 24px;
+  color: #fff;
+  text-align: center;
+  background: linear-gradient(160deg, #1e3a5f 0%, #142a47 55%, #0b182a 100%);
+  animation: st-tutup 0.65s cubic-bezier(0.7, 0, 0.25, 1) both;
+}
+@keyframes st-tutup {
+  from {
+    clip-path: circle(0px at var(--st-x) var(--st-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--st-x) var(--st-y));
+  }
+}
+.st-root.st-leaving {
+  pointer-events: none;
+  animation: st-buka 0.65s cubic-bezier(0.7, 0, 0.25, 1) both;
+}
+@keyframes st-buka {
+  from {
+    clip-path: circle(120vmax at 50% 42%);
+  }
+  to {
+    clip-path: circle(0px at 50% 42%);
+  }
+}
+
+.st-kawung,
+.st-cahaya,
+.st-butiran {
+  position: absolute;
+  pointer-events: none;
+}
+.st-kawung,
+.st-butiran {
+  inset: 0;
+}
+.st-cahaya {
+  width: 80vmax;
+  height: 80vmax;
+  border-radius: 50%;
+  animation: st-napas 4s ease-in-out infinite;
+}
+.st-cahaya-emas {
+  top: -45vmax;
+  right: -30vmax;
+  background: radial-gradient(closest-side, rgba(212, 168, 90, 0.42), transparent);
+}
+.st-cahaya-biru {
+  bottom: -48vmax;
+  left: -32vmax;
+  background: radial-gradient(closest-side, rgba(59, 130, 246, 0.34), transparent);
+  animation-delay: -2s;
+}
+@keyframes st-napas {
+  50% {
+    transform: scale(1.12);
+  }
+}
+.st-butiran span {
+  position: absolute;
+  bottom: -12px;
+  border-radius: 50%;
+  background: #e0b768;
+  opacity: 0;
+  animation: st-naik linear infinite;
+}
+@keyframes st-naik {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15%,
+  70% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-105vh);
+    opacity: 0;
+  }
+}
+
+.st-isi {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+}
+.st-leaving .st-isi {
+  animation: st-pergi 0.35s ease-in both;
+}
+@keyframes st-pergi {
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+.st-isi > :not(.st-emblem) {
+  animation: st-muncul 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.st-isi > .st-instansi {
+  animation-delay: 0.45s;
+}
+.st-isi > .st-judul {
+  animation-delay: 0.55s;
+}
+.st-isi > .st-nama {
+  animation-delay: 0.68s;
+}
+.st-isi > .st-langkah {
+  animation: st-muncul 0.35s ease-out both;
+}
+@keyframes st-muncul {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.st-emblem {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  margin: 0 auto 30px;
+  animation: st-pop 0.8s 0.25s cubic-bezier(0.2, 0.9, 0.25, 1.35) both;
+}
+@keyframes st-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.st-gelombang,
+.st-komet,
+.st-cincin {
+  position: absolute;
+  inset: 0;
+}
+.st-gelombang {
+  border: 1.5px solid rgba(224, 183, 104, 0.55);
+  border-radius: 50%;
+  opacity: 0;
+  animation: st-gelombang 2s 0.6s ease-out infinite;
+}
+.st-gelombang-2 {
+  animation-delay: 1.6s;
+}
+@keyframes st-gelombang {
+  from {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+/* Ekor cahaya yang mengorbit di luar cincin. */
+.st-komet {
+  inset: -9px;
+  border-radius: 50%;
+  background: conic-gradient(transparent 0 65%, rgba(246, 226, 182, 0.95));
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  animation: st-putar 1.5s linear infinite;
+}
+@keyframes st-putar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.st-cincin {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 5;
+}
+.st-cincin-dasar {
+  stroke: rgba(255, 255, 255, 0.13);
+}
+.st-cincin-isi {
+  stroke: url(#st-emas);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: st-isi-cincin var(--st-isi) 0.3s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+}
+@keyframes st-isi-cincin {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.st-logo {
+  position: absolute;
+  inset: 25px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 18px 45px rgba(3, 10, 22, 0.5),
+    0 0 40px rgba(224, 183, 104, 0.35);
+}
+.st-logo img {
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+}
+.st-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 3px solid #142a47;
+  color: #142a47;
+  background: linear-gradient(135deg, #f6e2b6, #d4a85a);
+  animation: st-pop 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.5) both;
+}
+.st-badge .material-symbols-outlined {
+  font-size: 24px;
+}
+
+.st-instansi {
+  margin: 0;
+  color: #e4c27f;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.st-judul {
+  margin: 10px 0 0;
+  color: #fff !important;
+  font-family: 'Plus Jakarta Sans', 'Inter Variable', system-ui, sans-serif;
+  font-size: clamp(30px, 6vw, 46px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.st-nama {
+  margin: 6px 0 0;
+  font-size: clamp(18px, 3.4vw, 24px);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  color: transparent;
+  background: linear-gradient(90deg, #f6e2b6 0%, #e0b768 50%, #f6e2b6 100%) 0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.st-langkah {
+  margin: 22px 0 0;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+/* Pengguna yang mematikan animasi di perangkatnya: cukup memudar, tanpa gerakan. */
+@media (prefers-reduced-motion: reduce) {
+  .st-root {
+    animation: st-pudar 0.3s ease both;
+  }
+  .st-root.st-leaving {
+    animation: st-pudar 0.3s 0.3s ease reverse both;
+  }
+  .st-root *:not(.st-cincin-isi) {
+    animation: none !important;
+  }
+  .st-butiran,
+  .st-komet,
+  .st-gelombang {
+    display: none;
+  }
+}
+@keyframes st-pudar {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

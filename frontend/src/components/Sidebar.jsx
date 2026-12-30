@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth, labelRole } from '../context/AuthContext';
 import BrandMark from './BrandMark';
-import LoginSplash from './LoginSplash';
+import { playSessionTransition } from './SessionTransition';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 const menu = [
@@ -47,8 +47,6 @@ export default function Sidebar({
   onThemeChange,
 }) {
   const { user, isAdmin, isRuang, logout, isMenuDown, resetRequestCount, approvalCount } = useAuth();
-  // Popup animasi logo ~3 detik sebelum benar-benar logout.
-  const [leaving, setLeaving] = useState(false);
   const navigate = useNavigate();
   const hideWhenCollapsed = collapsed ? 'md:hidden' : '';
 
@@ -242,8 +240,17 @@ export default function Sidebar({
               </NavLink>
             )}
             <button
-              onClick={() => setLeaving(true)}
-              disabled={leaving}
+              onClick={(e) =>
+                playSessionTransition({
+                  type: 'out',
+                  name: user?.nama_lengkap,
+                  origin: e.currentTarget,
+                  onCover: () => {
+                    logout();
+                    navigate('/');
+                  },
+                })
+              }
               title={collapsed ? 'Logout' : undefined}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-white/65 hover:bg-red-500/15 hover:text-red-200 transition ${collapsed ? 'md:justify-center' : ''}`}
             >
@@ -255,17 +262,6 @@ export default function Sidebar({
           </div>
         </div>
       </aside>
-      {leaving && (
-        <LoginSplash
-          name={user?.nama_lengkap}
-          title="Sampai jumpa"
-          subtitle="Mengakhiri sesi Anda..."
-          onDone={() => {
-            logout();
-            navigate('/');
-          }}
-        />
-      )}
     </>
   );
 }

@@ -2,6 +2,7 @@ import React, { lazy, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute, { MenuGate, StaffGate } from './components/ProtectedRoute';
 import { PublicLayout } from './components/PageTransition';
+import SessionTransitionHost from './components/SessionTransition';
 
 // Tiap halaman jadi file JS terpisah (code splitting): pembukaan pertama cukup mengunduh halaman
 // yang sedang dibuka, bukan seluruh aplikasi. Setelah halaman tampil, sisanya diunduh diam-diam
@@ -81,84 +82,87 @@ function prefetchPages() {
 export default function App() {
   useEffect(prefetchPages, []);
   return (
-    <Routes>
-      <Route element={<PublicLayout />}>
-        <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/jadwal-rapat" element={<PublicRuangRapat />} />
-        <Route path="/ruang" element={<LayarRuang />} />
-        <Route path="/ruang/:slug" element={<LayarRuang />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/verifikasi-email" element={<VerifikasiEmail />} />
-      </Route>
-      {/* Layout login dipasang sekali: sidebar tetap, cuma isi halaman yang berganti (lihat ProtectedRoute.jsx). */}
-      <Route element={<ProtectedRoute />}>
-        <Route
-          path="/dashboard"
-          element={
-            <StaffGate>
-              <MenuGate menuKey="dashboard">
-                <Dashboard />
+    <>
+      <SessionTransitionHost />
+      <Routes>
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<Landing />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/jadwal-rapat" element={<PublicRuangRapat />} />
+          <Route path="/ruang" element={<LayarRuang />} />
+          <Route path="/ruang/:slug" element={<LayarRuang />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verifikasi-email" element={<VerifikasiEmail />} />
+        </Route>
+        {/* Layout login dipasang sekali: sidebar tetap, cuma isi halaman yang berganti (lihat ProtectedRoute.jsx). */}
+        <Route element={<ProtectedRoute />}>
+          <Route
+            path="/dashboard"
+            element={
+              <StaffGate>
+                <MenuGate menuKey="dashboard">
+                  <Dashboard />
+                </MenuGate>
+              </StaffGate>
+            }
+          />
+          <Route
+            path="/pemeliharaan"
+            element={
+              <StaffGate>
+                <MenuGate menuKey="pemeliharaan">
+                  <Pemeliharaan />
+                </MenuGate>
+              </StaffGate>
+            }
+          />
+          <Route
+            path="/pengadaan"
+            element={
+              <StaffGate>
+                <MenuGate menuKey="pengadaan">
+                  <Pengadaan />
+                </MenuGate>
+              </StaffGate>
+            }
+          />
+          <Route
+            path="/kendaraan"
+            element={
+              <StaffGate>
+                <MenuGate menuKey="kendaraan">
+                  <Kendaraan />
+                </MenuGate>
+              </StaffGate>
+            }
+          />
+          <Route
+            path="/ruang-rapat"
+            element={
+              <MenuGate menuKey="ruang-rapat">
+                <RuangRapat />
               </MenuGate>
-            </StaffGate>
-          }
-        />
-        <Route
-          path="/pemeliharaan"
-          element={
-            <StaffGate>
-              <MenuGate menuKey="pemeliharaan">
-                <Pemeliharaan />
+            }
+          />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/akun" element={<Akun />} />
+          <Route path="/foto-ruang" element={<FotoRuang />} />
+          <Route path="/riwayat" element={<Riwayat />} />
+          <Route
+            path="/approval-booking"
+            element={
+              <MenuGate menuKey="ruang-rapat">
+                <ApprovalBooking />
               </MenuGate>
-            </StaffGate>
-          }
-        />
-        <Route
-          path="/pengadaan"
-          element={
-            <StaffGate>
-              <MenuGate menuKey="pengadaan">
-                <Pengadaan />
-              </MenuGate>
-            </StaffGate>
-          }
-        />
-        <Route
-          path="/kendaraan"
-          element={
-            <StaffGate>
-              <MenuGate menuKey="kendaraan">
-                <Kendaraan />
-              </MenuGate>
-            </StaffGate>
-          }
-        />
-        <Route
-          path="/ruang-rapat"
-          element={
-            <MenuGate menuKey="ruang-rapat">
-              <RuangRapat />
-            </MenuGate>
-          }
-        />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/akun" element={<Akun />} />
-        <Route path="/foto-ruang" element={<FotoRuang />} />
-        <Route path="/riwayat" element={<Riwayat />} />
-        <Route
-          path="/approval-booking"
-          element={
-            <MenuGate menuKey="ruang-rapat">
-              <ApprovalBooking />
-            </MenuGate>
-          }
-        />
-        <Route path="/akses-ruang" element={<Navigate to="/approval-booking" replace />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+            }
+          />
+          <Route path="/akses-ruang" element={<Navigate to="/approval-booking" replace />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   );
 }
