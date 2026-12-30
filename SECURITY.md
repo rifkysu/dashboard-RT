@@ -34,7 +34,7 @@ Versi ini menambahkan hardening dasar untuk deployment produksi:
 - Token reset kata sandi dipakai secara atomik (`updateMany` bersyarat token masih sama): dua request bersamaan dengan link yang sama tidak bisa sama-sama berhasil.
 - Kata sandi baru (daftar & reset) minimal 10 karakter, diawali huruf besar, berisi angka. Akun lama tetap bisa login dengan sandi lamanya.
 - Nginx membatasi laju request per IP (`limit_req`, lihat `docs/deploy/nginx.conf.example`) sebagai lapisan pertama sebelum rate limiter backend.
-- `npm audit --omit=dev` backend & frontend: 0 kerentanan (dicek 2026-11-10).
+- `npm audit --omit=dev` backend & frontend: 0 kerentanan (dicek 2026-12-30).
 
 ## Penting
 

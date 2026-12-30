@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 LOGO = os.path.join(ROOT, "frontend", "public", "logo-kemnaker.png")
 
-TANGGAL = "9 Desember 2026"
+TANGGAL = "30 Desember 2026"
 SISTEM = "Sistem Layanan Biro Umum & Rumah Tangga"
 
 PW, PH = A4
@@ -1608,14 +1608,14 @@ def isi_infra():
         table([26, 70, 78], [
             ["Lapisan", "Komponen", "Versi / keterangan"],
             ["Frontend", "React, React DOM", "18.3"],
-            ["", "React Router DOM", "6.24 (routing SPA)"],
-            ["", "Axios", "1.7 (HTTP client, interceptor token & 401)"],
-            ["", "Vite + @vitejs/plugin-react", "8.3 (dev server :5173, build ke dist/)"],
+            ["", "React Router DOM", "7.18 (routing SPA)"],
+            ["", "Axios", "1.23 (HTTP client, interceptor token & 401)"],
+            ["", "Vite + @vitejs/plugin-react", "8.4 (dev server :5173, build ke dist/)"],
             ["", "jsPDF", "4.2 (PDF formulir peminjaman kendaraan, dibuat di browser)"],
             ["", "Webix (GPLv3)", "11.4 (tabel Akun & export Excel .xlsx; mode CSP-aman, SheetJS lokal di /webix/extras)"],
             ["", "Tailwind CSS 3 (dibundel saat build) + app-theme.css; font dibundel lokal: Inter variabel (isi), Plus Jakarta Sans (judul), JetBrains Mono (jam)", "Styling & animasi, tanpa CDN"],
             ["Backend", "Node.js", "22 LTS"],
-            ["", "Express", "4.19 (REST API, port 4000)"],
+            ["", "Express", "4.22 (REST API, port 4000)"],
             ["", "Prisma ORM & Prisma Client", "6.19"],
             ["", "jsonwebtoken", "9 (JWT HS256, masa berlaku 8 jam)"],
             ["", "bcryptjs", "2.4 (hash kata sandi, cost 12)"],
